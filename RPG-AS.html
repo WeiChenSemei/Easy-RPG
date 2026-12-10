@@ -52,6 +52,9 @@
     }
     .info-glow:active { border-color: #fde047; box-shadow: 0 0 8px #fde047; }
     .ff-btn-danger:active { border-color: #ef4444; background-color: rgba(239,68,68,0.2); color: #fca5a5; }
+    /* List rows keep their natural height; scroll instead of squashing text onto borders */
+    #modal-items-grid, #replace-items-grid { grid-auto-rows: max-content; align-content: start; }
+    #draft-cards-container > * { flex-shrink: 0; }
   </style>
 </head>
 <body class="flex justify-center items-start min-h-screen p-0 sm:p-2 overflow-hidden">
@@ -147,6 +150,8 @@
         <div class="flex flex-col gap-2"><label class="text-[0.8em] text-white font-bold tracking-widest">回憶咒語：</label><textarea id="save-code-area" placeholder="請在此貼上咒語..." class="bg-black border-2 border-gray-500 p-2 text-[0.75em] text-green-400 h-24 resize-none font-mono focus:outline-none placeholder-gray-600"></textarea></div>
         <div class="grid grid-cols-2 gap-2 mt-1"><button onclick="exportSaveCode()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center">匯出咒語</button><button onclick="importSaveCode()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center text-yellow-200">匯入咒語</button></div>
         <div class="grid grid-cols-2 gap-2 border-t-2 border-white pt-4 mt-1"><button onclick="quickSaveGame()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center text-blue-300">QUICK SAVE</button><button onclick="quickLoadGame()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center text-blue-300">QUICK LOAD</button></div>
+        <p class="text-[0.7em] text-gray-400 font-bold tracking-wider text-center">進度會在進入每個房間時自動保存，重新整理會自動讀取。</p>
+        <button id="new-game-btn" onclick="requestNewGame()" class="ff-btn ff-btn-danger py-2.5 text-[0.75em] retro-font text-center text-red-300">NEW GAME（重新開始）</button>
       </div>
     </div>
     <div id="rename-modal" class="absolute inset-0 bg-black/90 z-50 flex flex-col p-4 justify-center items-center hidden text-[0.9em]">
@@ -485,11 +490,11 @@
           if (cat === 'items' && s.isEquipItem) {
               let dbE = DATABASE[s.equipType].find(x => x.id === s.id); let sName = dbE ? dbE.name : "裝備"; let roman = formatLvl(hero.cardMemory[s.id] || 1, s.equipType);
               row.className = `ff-box-dark p-2 flex flex-col justify-between relative border border-gray-600 mb-2`;
-              row.innerHTML = `<div class="flex justify-between items-center w-full retro-font"><span class="text-[0.9em] text-gray-300">[裝備] ${sName} ${roman}</span></div><p class="text-[0.8em] text-gray-300 leading-relaxed font-sans font-bold tracking-wider mt-1">${dbE ? dbE.desc : "無說明"}</p><div class="flex gap-2 mt-2 h-[44px]"><button class="ff-btn flex-1 retro-font text-[0.8em] text-yellow-300" onclick="equipInventoryItem(${idx})">裝備</button><button class="ff-btn flex-1 retro-font text-[0.8em] text-blue-300" onclick="startGiveItem(${idx})">給予</button><button class="ff-btn flex-1 retro-font text-[0.8em] text-red-300" onclick="throwInventoryItem(${idx})">投擲</button></div>`; container.appendChild(row);
+              row.innerHTML = `<div class="flex justify-between items-center w-full retro-font"><span class="text-[0.9em] text-gray-300">[裝備] ${sName} ${roman}</span></div><p class="text-[0.8em] text-gray-300 leading-relaxed font-sans font-bold tracking-wider mt-1.5 pb-0.5">${dbE ? dbE.desc : "無說明"}</p><div class="flex gap-2 mt-2 h-[44px]"><button class="ff-btn flex-1 retro-font text-[0.8em] text-yellow-300" onclick="equipInventoryItem(${idx})">裝備</button><button class="ff-btn flex-1 retro-font text-[0.8em] text-blue-300" onclick="startGiveItem(${idx})">給予</button><button class="ff-btn flex-1 retro-font text-[0.8em] text-red-300" onclick="throwInventoryItem(${idx})">投擲</button></div>`; container.appendChild(row);
           } else {
               const isUsable = s.uses > 0; row = document.createElement('button'); row.disabled = !isUsable; row.className = `ff-btn p-3 text-left flex flex-col justify-between group relative mb-1 ${isUsable ? '' : 'opacity-40'}`; row.onclick = () => { closeActionMenu(); selectSkillLogic(s, cat, idx); };
               const dbRef = DATABASE[cat].find(x => x.id === s.id); const sName = dbRef ? (dbRef.isConsumable ? "★" + dbRef.name : dbRef.name) : "未知"; const roman = formatLvl(hero.cardMemory[s.id] || 1, cat);
-              row.innerHTML = `<div class="flex justify-between items-center w-full retro-font"><span class="text-[0.9em] group-hover:pl-4 transition-all relative ${dbRef && dbRef.isConsumable ? 'text-red-300' : 'text-white'}"><span class="absolute left-0 opacity-0 group-hover:opacity-100 text-yellow-300">-</span> ${sName} ${roman}</span><span class="text-[0.8em] text-yellow-300">${s.uses}/${s.maxUses}</span></div><p class="text-[0.8em] text-gray-300 leading-relaxed font-sans font-bold tracking-wider mt-1">${dbRef ? dbRef.desc : "無說明"}</p>`; container.appendChild(row);
+              row.innerHTML = `<div class="flex justify-between items-center w-full retro-font"><span class="text-[0.9em] group-hover:pl-4 transition-all relative ${dbRef && dbRef.isConsumable ? 'text-red-300' : 'text-white'}"><span class="absolute left-0 opacity-0 group-hover:opacity-100 text-yellow-300">-</span> ${sName} ${roman}</span><span class="text-[0.8em] text-yellow-300">${s.uses}/${s.maxUses}</span></div><p class="text-[0.8em] text-gray-300 leading-relaxed font-sans font-bold tracking-wider mt-1.5 pb-0.5">${dbRef ? dbRef.desc : "無說明"}</p>`; container.appendChild(row);
           }
         });
       }
@@ -689,7 +694,7 @@ function getSkillPower(h, dbRef, lvl) {
           })); 
           cleanDepletedItems(h);
       }); 
-      gameState.isBattleActive = true; gameState.roundCount = 1; gameState.lastPartyAction = null; updateTopBar(); if (typeof renderPartyManagementTab === "function") renderPartyManagementTab(); startInputPhase(); 
+      gameState.isBattleActive = true; gameState.roundCount = 1; gameState.lastPartyAction = null; autoSaveCheckpoint(); updateTopBar(); if (typeof renderPartyManagementTab === "function") renderPartyManagementTab(); startInputPhase(); 
     }
 
     function advanceTurnQueue() { let next = -1; for (let i = gameState.currentHeroIndex + 1; i < gameState.party.length; i++) { let nH = gameState.party[i]; if (!nH.isDead && !isControlDisabled(nH) && nH.combatState.jumpTimer === 0 && nH.status.berserk <= 0 && nH.status.confuse <= 0) { next = i; break; } } if (next !== -1) { gameState.currentHeroIndex = next; cancelTargeting(); } else { cancelTargeting(); startCombatExecution(); } }
@@ -1247,8 +1252,8 @@ if (!isSame) { hero.equips[t] = {...opt}; if (oldEquip?.id === 'ac_08') hero.sta
     }
 
     function canUseSystemData() { return gameState.isInputPhase; }
-    function openSaveModal() { if (!canUseSystemData()) { showSystemMessage('戰鬥結算或抽卡期間不能使用 SYSTEM，請等回到指令輸入階段。'); return; } document.getElementById('save-code-area').value = ""; document.getElementById('save-modal').classList.remove('hidden'); }
-    function closeSaveModal() { document.getElementById('save-modal').classList.add('hidden'); }
+    function openSaveModal() { if (!canUseSystemData()) { showSystemMessage('戰鬥結算或抽卡期間不能使用 SYSTEM，請等回到指令輸入階段。'); return; } document.getElementById('save-code-area').value = ""; resetNewGameButton(); document.getElementById('save-modal').classList.remove('hidden'); }
+    function closeSaveModal() { resetNewGameButton(); document.getElementById('save-modal').classList.add('hidden'); }
     function removeCircularRefs(key, value) { if (key === 'actionQueued' || key === 'jumpTarget' || key === 'target' || key === 'itemInstance') return undefined; return value; }
     function serializeGame() {
       return { v: 2, f: gameState.floor, r: gameState.room, mr: gameState.maxRooms,
@@ -1364,7 +1369,38 @@ if (!isSame) { hero.equips[t] = {...opt}; if (oldEquip?.id === 'ac_08') hero.sta
     function renderHistoryLogs() { const container = document.getElementById('log-history-scroll'); if (!container) return; container.innerHTML = gameState.historyLogs.map(l => `<div class="${l.color}">${l.msg}</div>`).join(''); setTimeout(() => { container.scrollTop = container.scrollHeight; }, 10); }
     function clearHistoryLogs() { gameState.historyLogs = []; renderHistoryLogs(); }
 
-    function initGame() { gameState.party = [ new Hero('h_01', '阿爾法'), new Hero('h_02', '貝塔'), new Hero('h_03', '伽瑪'), new Hero('h_04', '德爾塔') ]; gameState.party.forEach(h=>rebuildHooks(h)); startRoom(); }
+    function autoSaveCheckpoint() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeGame(), removeCircularRefs)); } catch (e) { /* storage blocked: play on without auto-save */ } }
+    function tryAutoLoad() {
+      let data = null;
+      try { data = localStorage.getItem(STORAGE_KEY); } catch (e) { return false; }
+      if (!data) return false;
+      try {
+        deserializeGame(JSON.parse(data));
+        addLog(`已自動讀取存檔（B${gameState.floor}-${gameState.room}）。`, 'text-cyan-300');
+        return true;
+      } catch (e) {
+        try { localStorage.setItem(STORAGE_KEY + '_backup', data); } catch (e2) {}
+        showSystemMessage('本機存檔損壞，無法自動讀取，已備份損壞的存檔並重新開始。');
+        return false;
+      }
+    }
+    let newGameArmed = false;
+    function resetNewGameButton() { newGameArmed = false; let b = document.getElementById('new-game-btn'); if (b) b.innerText = 'NEW GAME（重新開始）'; }
+    function requestNewGame() {
+      if (!newGameArmed) { newGameArmed = true; let b = document.getElementById('new-game-btn'); if (b) b.innerText = '確定清除進度並重新開始？再按一次確認'; return; }
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      closeSaveModal();
+      initGame(false);
+    }
+    function initGame(autoLoad = true) {
+      if (autoLoad && tryAutoLoad()) return;
+      gameState.floor = 1; gameState.room = 1; gameState.maxRooms = 10;
+      gameState.historyLogs = []; gameState.weather = null; gameState.wTimer = 0;
+      gameState.targetingAction = null; gameState.pendingDrafts = []; gameState.activeDraftHero = null;
+      gameState.party = [ new Hero('h_01', '阿爾法'), new Hero('h_02', '貝塔'), new Hero('h_03', '伽瑪'), new Hero('h_04', '德爾塔') ];
+      gameState.party.forEach(h=>rebuildHooks(h));
+      startRoom();
+    }
     window.onload = () => initGame();
   </script>
 </body>
