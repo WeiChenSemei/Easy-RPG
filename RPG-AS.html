@@ -62,15 +62,10 @@
   <div id="game-container" style="font-size: 16px;" class="w-full max-w-md h-[85vh] sm:h-[720px] bg-black border-0 sm:border-[4px] border-[#333] sm:rounded-md flex flex-col relative shadow-2xl overflow-hidden screen-crt">
     
     <div class="ff-box border-t-0 border-l-0 border-r-0 px-2 py-2 flex justify-between items-center z-20 shrink-0">
-      <div class="flex items-center gap-1"><span id="txt-floor" class="font-bold text-white retro-font text-[0.8em]">B1-1</span></div>
-      <div class="flex-1 px-2 sm:px-3"><div class="w-full bg-black h-2.5 border-2 border-gray-500"><div id="floor-progress" class="bg-blue-400 h-full transition-all w-0"></div></div></div>
-      <div class="flex gap-1.5 items-center">
-        <button onclick="openSaveModal()" class="ff-btn px-3 py-1 text-[0.7em] retro-font uppercase shadow-md">SYSTEM</button>
-        <div class="flex border-2 border-white bg-black">
-          <button onclick="adjustFontSize(-1)" class="px-2 min-w-[44px] min-h-[44px] text-white hover:bg-white hover:text-black retro-font text-[0.8em] transition-colors">-</button>
-          <div class="w-[2px] bg-white"></div>
-          <button onclick="adjustFontSize(1)" class="px-2 min-w-[44px] min-h-[44px] text-white hover:bg-white hover:text-black retro-font text-[0.8em] transition-colors">+</button>
-        </div>
+      <div class="flex items-center gap-1 shrink-0"><span id="txt-floor" class="font-bold text-white retro-font text-[13px] whitespace-nowrap">B1-1</span></div>
+      <div class="flex-1 min-w-[20px] px-2 sm:px-3"><div class="w-full bg-black h-2.5 border-2 border-gray-500"><div id="floor-progress" class="bg-blue-400 h-full transition-all w-0"></div></div></div>
+      <div class="flex gap-1.5 items-center shrink-0">
+        <button id="speed-btn" onclick="cycleBattleSpeed()" class="ff-btn px-2.5 py-1 text-[11px] retro-font shadow-md whitespace-nowrap" title="戰鬥速度">▶ 1x</button><button onclick="openSaveModal()" class="ff-btn px-3 py-1 text-[11px] retro-font uppercase shadow-md whitespace-nowrap">SYSTEM</button>
       </div>
     </div>
 
@@ -151,6 +146,14 @@
         <div class="grid grid-cols-2 gap-2 mt-1"><button onclick="exportSaveCode()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center">匯出咒語</button><button onclick="importSaveCode()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center text-yellow-200">匯入咒語</button></div>
         <div class="grid grid-cols-2 gap-2 border-t-2 border-white pt-4 mt-1"><button onclick="quickSaveGame()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center text-blue-300">QUICK SAVE</button><button onclick="quickLoadGame()" class="ff-btn py-2.5 text-[0.75em] retro-font text-center text-blue-300">QUICK LOAD</button></div>
         <p class="text-[0.7em] text-gray-400 font-bold tracking-wider text-center">進度會在進入每個房間時自動保存，重新整理會自動讀取。</p>
+        <div class="flex items-center justify-between gap-2 border-t-2 border-white/40 pt-3">
+          <span class="text-[0.8em] text-white font-bold tracking-widest">字體大小</span>
+          <div class="flex border-2 border-white bg-black">
+            <button onclick="adjustFontSize(-1)" class="px-2 min-w-[44px] min-h-[44px] text-white hover:bg-white hover:text-black retro-font text-[0.9em] transition-colors">-</button>
+            <div class="w-[2px] bg-white"></div>
+            <button onclick="adjustFontSize(1)" class="px-2 min-w-[44px] min-h-[44px] text-white hover:bg-white hover:text-black retro-font text-[0.9em] transition-colors">+</button>
+          </div>
+        </div>
         <button id="new-game-btn" onclick="requestNewGame()" class="ff-btn ff-btn-danger py-2.5 text-[0.75em] retro-font text-center text-red-300">NEW GAME（重新開始）</button>
       </div>
     </div>
@@ -173,7 +176,12 @@
     let baseFontSize = 16;
     function showSystemMessage(msg) { document.getElementById('system-message-text').innerText = msg; document.getElementById('system-message-modal').classList.remove('hidden'); }
     function closeSystemMessage() { document.getElementById('system-message-modal').classList.add('hidden'); }
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    let battleSpeed = 1;
+    try { let savedSpeed = parseInt(localStorage.getItem(STORAGE_KEY + '_speed'), 10); if ([1, 2, 3].includes(savedSpeed)) battleSpeed = savedSpeed; } catch (e) {}
+    const sleep = ms => new Promise(r => setTimeout(r, Math.max(16, ms / battleSpeed)));
+    function updateSpeedButton() { let b = document.getElementById('speed-btn'); if (b) b.innerText = '▶ ' + battleSpeed + 'x'; }
+    function setBattleSpeed(v) { if (![1, 2, 3].includes(v)) return; battleSpeed = v; try { localStorage.setItem(STORAGE_KEY + '_speed', String(v)); } catch (e) {} updateSpeedButton(); }
+    function cycleBattleSpeed() { setBattleSpeed(battleSpeed >= 3 ? 1 : battleSpeed + 1); addLog(`戰鬥速度：${battleSpeed}x`, 'text-cyan-300'); }
     function formatNum(num) { if(num>=1e12)return(num/1e12).toFixed(1)+'T';if(num>=1e9)return(num/1e9).toFixed(1)+'B';if(num>=1e6)return(num/1e6).toFixed(1)+'M';if(num>=1e3)return(num/1e3).toFixed(1)+'K';return num.toString();}
     function formatLvl(lvl, type) { if (type === 'passive' && lvl >= 6) return 'Lv.6 (MAX)'; if (type === 'items' || type === 'condition') return ''; return `Lv.${lvl}`; }
     function snapshotHeroState(h) { return JSON.stringify({ i: h.items, m: h.magic, s: h.special, p: h.passives, e: h.equips, c: h.cardMemory, hp: h.hp, sh: h.shield, st: h.status});}
@@ -201,8 +209,8 @@
     }
     
     function isControlDisabled(char) { return char.status.paralyze > 0 || char.status.sleep > 0 || char.status.stun > 0; }
-    function animateElement(id, cls) { let e = document.getElementById(id); if(e){ e.classList.add(cls); setTimeout(()=>e.classList.remove(cls), 400); } }
-    function createFloatNum(txt, col, isH, idx) { let c = document.getElementById('floating-numbers'); let tgt = document.getElementById(isH ? `hero-mini-${idx}` : `enemy-card-${idx}`); if (!tgt || !c) return; let r = tgt.getBoundingClientRect(); let pr = c.getBoundingClientRect(); let s = document.createElement('span'); s.className = `absolute font-black ${col} retro-font text-[14px] damage-float pointer-events-none text-shadow-md z-50`; s.style.left = `${r.left - pr.left + (r.width / 2) - 10}px`; s.style.top = `${r.top - pr.top + (r.height / 3)}px`; s.innerText = txt; c.appendChild(s); setTimeout(() => s.remove(), 900); }
+    function animateElement(id, cls) { let e = document.getElementById(id); if(e){ e.classList.add(cls); e.style.animationDuration = (0.4 / battleSpeed) + 's'; setTimeout(()=>{ e.classList.remove(cls); e.style.animationDuration = ''; }, 400 / battleSpeed); } }
+    function createFloatNum(txt, col, isH, idx) { let c = document.getElementById('floating-numbers'); let tgt = document.getElementById(isH ? `hero-mini-${idx}` : `enemy-card-${idx}`); if (!tgt || !c) return; let r = tgt.getBoundingClientRect(); let pr = c.getBoundingClientRect(); let s = document.createElement('span'); s.className = `absolute font-black ${col} retro-font text-[14px] damage-float pointer-events-none text-shadow-md z-50`; s.style.left = `${r.left - pr.left + (r.width / 2) - 10}px`; s.style.top = `${r.top - pr.top + (r.height / 3)}px`; s.innerText = txt; s.style.animationDuration = (0.8 / battleSpeed) + 's'; c.appendChild(s); setTimeout(() => s.remove(), 900 / battleSpeed); }
     function updateTopBar() { const floorTxt = document.getElementById('txt-floor'); if (floorTxt) floorTxt.innerText = `B${gameState.floor}-${gameState.room}`; const progressEl = document.getElementById('floor-progress'); if (progressEl) progressEl.style.width = `${(gameState.room / gameState.maxRooms) * 100}%`; }
     function switchTab(tabId) { gameState.activeTab = tabId; ['adventure', 'status', 'log'].forEach(id => { document.getElementById(`tab-${id}`).className = `flex-1 py-2 sm:py-3 transition-all border-2 border-white ${tabId === id ? 'text-black bg-white' : 'text-gray-400 bg-black hover:text-white border-transparent border-b-white/20'}`; document.getElementById(`panel-${id}`).classList.toggle('hidden', tabId !== id); }); if (tabId === 'status') renderPartyManagementTab(); if (tabId === 'log') renderHistoryLogs(); }
     function adjustFontSize(dir) { baseFontSize = Math.max(12, Math.min(24, baseFontSize + dir)); document.getElementById('game-container').style.fontSize = `${baseFontSize}px`; }
@@ -357,7 +365,7 @@
         
         let fLvl = floor <= 30 ? Math.pow(floor, 0.7) : Math.pow(30, 0.7) * Math.pow(floor / 30, 1.2);
         this.maxHp = this.isMetal ? 4 + Math.floor(floor*0.5) : Math.floor((rStat.h * fLvl + 20) * tm);
-        this.atk = Math.floor((rStat.a * fLvl + 5) * tm);
+        this.atk = Math.floor((rStat.a * fLvl * 0.9 + 5) * tm);
         this.def = this.isMetal ? 999 : Math.floor((rStat.d * fLvl) * tm);
         this.speed = Math.floor(rStat.s * fLvl + 5);
         this.imCond = this.isMetal ? 'all' : null; this.affix = null;
@@ -677,7 +685,7 @@ function getSkillPower(h, dbRef, lvl) {
       if(gameState.room === 1) gameState.maxRooms = Math.floor(Math.random() * 6) + 10;
       const isBossRoom = (gameState.room >= gameState.maxRooms || gameState.room >= 15); gameState.enemies = []; gameState.weather = null; gameState.wTimer = 0; 
       if (isBossRoom) gameState.maxRooms = gameState.room;
-      const count = Math.min(8, Math.floor(Math.random() * 3) + 1 + Math.floor(gameState.floor / 3)); 
+      const count = Math.min(6, Math.floor(Math.random() * 3) + 1 + Math.floor(gameState.floor / 5)); 
       if (isBossRoom) gameState.enemies.push(new Enemy(gameState.floor, true, "")); 
       for (let i = 0; i < (isBossRoom ? count - 1 : count); i++) gameState.enemies.push(new Enemy(gameState.floor, false, String.fromCharCode(65 + i))); 
       logAndMsg(isBossRoom ? `⚠️ 遭遇關卡霸主與其隨從！` : `🔦 發現 ${gameState.enemies.length} 隻魔物。`, isBossRoom ? 'text-red-400 font-bold' : 'text-yellow-300');
@@ -910,7 +918,7 @@ if (hero.equips.weapon?.id === 'w_07' && hero.passives.some(p=>p.id==='p_06')) l
               if(!t || t.isDead) continue; let eIdx = gameState.enemies.indexOf(t);
               for(let hit=0; hit<hits; hit++){
                   if(t.isDead) break; 
-                  let isImmune = actTags.some(tag => t.immunities.includes(tag)) || (t.weaknesses.length > 0 && !actTags.some(tag => t.weaknesses.includes(tag)));
+                  let isImmune = actTags.some(tag => t.immunities.includes(tag));
                   if (isImmune) { createFloatNum('IMMUNE', 'text-gray-400', false, eIdx); hitDetails += ` (IMMUNE)`; updateSyncLog(); await sleep(300); if(!act.isAoe) break; else continue; } 
                   
                   let tgtDef = (!hero.equips.weapon && act.skillId === 's_18') || act.effect === 'pierce_damage' ? 0 : t.def;
@@ -934,6 +942,7 @@ if (hero.equips.weapon?.id === 'w_07' && hero.passives.some(p=>p.id==='p_06')) l
                   else { let wBoost = (isLightning && gameState.weather==='wet')?1.5:1; d = calculateDmg(pwr * dData.mult, act.effect==='blood_strike'||dData.ignDef ? 0 : finalDef, isCritTgt, hero.status.blind > 0) * wBoost; }
 
                   if (SKILL_SYN[act.skillId]) { let synD = {mult:1, details:""}; SKILL_SYN[act.skillId](t, synD); d = Math.floor(d * synD.mult); hitDetails += synD.details; }
+                  if (t.weaknesses.length > 0 && d > 0) { let weakHit = actTags.some(tag => t.weaknesses.includes(tag)); d = Math.max(1, Math.floor(d * (weakHit ? 1.5 : 0.25))); hitDetails += weakHit ? ' (弱點!)' : ' (抗性)'; }
 
                   if (isFire && t.status.poison > 0) { t.status.poison = 0; d += Math.floor(t.maxHp * 0.15); hitDetails += '【💥毒爆!】'; }
                   if (isIce && t.status.sleep > 0) { t.status.sleep = 0; applyStatusCond(t, 'stun', 1, 'STN', 'text-blue-300'); hitDetails += '【❄️深度凍結!】'; }
@@ -1256,7 +1265,7 @@ if (!isSame) { hero.equips[t] = {...opt}; if (oldEquip?.id === 'ac_08') hero.sta
     function closeSaveModal() { resetNewGameButton(); document.getElementById('save-modal').classList.add('hidden'); }
     function removeCircularRefs(key, value) { if (key === 'actionQueued' || key === 'jumpTarget' || key === 'target' || key === 'itemInstance') return undefined; return value; }
     function serializeGame() {
-      return { v: 2, f: gameState.floor, r: gameState.room, mr: gameState.maxRooms,
+      return { v: 2, f: gameState.floor, r: gameState.room, mr: gameState.maxRooms, sp: battleSpeed,
         p: gameState.party.map(h => ({ id: h.id, name: sanitizeHeroName(h.name), cardMemory: h.cardMemory, equips: h.equips, magic: h.magic, special: h.special, items: h.items, passives: h.passives, hp: h.hp, isDead: h.isDead, shield: h.shield, currentRerolls: h.currentRerolls, bMag: h.bMag, bSpc: h.bSpc, bItm: h.bItm, bPas: h.bPas, matk: h.matk, bCrit: h.bCrit, bDodge: h.bDodge, baseMaxHp: h.baseMaxHp, baseAtk: h.baseAtk, baseDef: h.baseDef, baseSpeed: h.baseSpeed })) };
     }
     function deserializeGame(dec) {
@@ -1296,6 +1305,7 @@ if (!isSame) { hero.equips[t] = {...opt}; if (oldEquip?.id === 'ac_08') hero.sta
       gameState.floor = Math.floor(clampNum(dec.f, 1, 9999, 1));
       gameState.room = Math.floor(clampNum(dec.r, 1, 15, 1));
       gameState.maxRooms = Math.floor(clampNum(dec.mr, gameState.room, 15, Math.max(gameState.room, 10)));
+      if ([1, 2, 3].includes(dec.sp)) setBattleSpeed(dec.sp);
       gameState.party = dec.p.slice(0, 4).map((x, idx) => {
         if (!x || typeof x !== 'object') throw new Error('invalid hero');
         const h = new Hero(typeof x.id === 'string' ? x.id.slice(0, 20) : `h_0${idx + 1}`, sanitizeHeroName(x.name || x.n, `冒險者${idx + 1}`));
@@ -1361,8 +1371,8 @@ if (!isSame) { hero.equips[t] = {...opt}; if (oldEquip?.id === 'ac_08') hero.sta
     function closeRenameModal() { document.getElementById('rename-modal').classList.add('hidden'); rnId = null; }
 
     function calculateDmg(basePwr, targetDef, isCrit, isBlind) { if (basePwr <= 0) return 0; if (isBlind && Math.random() < 0.5) return 0; let dmg = Math.max(1, basePwr - Math.floor(targetDef * 0.5)); if (isCrit) dmg = Math.floor(dmg * 1.5); dmg = Math.floor(dmg * (0.9 + Math.random() * 0.2)); return Math.max(1, dmg); }
-    function checkEnemiesWiped() { if (gameState.enemies.every(e => e.isDead)) { if (gameState.isBattleActive) { gameState.isBattleActive = false; setTimeout(() => triggerVictoryFlow(), 1000); } return true; } return false; }
-    function checkPartyWiped() { if (gameState.party.every(h => h.isDead)) { if (gameState.isBattleActive) { gameState.isBattleActive = false; setTimeout(() => triggerDefeatFlow(), 1000); } return true; } return false; }
+    function checkEnemiesWiped() { if (gameState.enemies.every(e => e.isDead)) { if (gameState.isBattleActive) { gameState.isBattleActive = false; setTimeout(() => triggerVictoryFlow(), 1000 / battleSpeed); } return true; } return false; }
+    function checkPartyWiped() { if (gameState.party.every(h => h.isDead)) { if (gameState.isBattleActive) { gameState.isBattleActive = false; setTimeout(() => triggerDefeatFlow(), 1000 / battleSpeed); } return true; } return false; }
     async function playTransition(title, sub, delay) { const overlay = document.getElementById('transition-overlay'); document.getElementById('transition-title').innerHTML = title; document.getElementById('transition-sub').innerHTML = sub; overlay.classList.remove('opacity-0', 'pointer-events-none'); overlay.classList.add('opacity-100'); await sleep(delay); overlay.classList.remove('opacity-100'); overlay.classList.add('opacity-0', 'pointer-events-none'); await sleep(500); }
 
     function renderPartyManagementTab() { const list = document.getElementById('status-full-list'); if (!list) return; list.innerHTML = ''; gameState.party.forEach((h, idx) => { list.innerHTML += generateHeroCardHTML(h, idx, false); }); }
@@ -1398,10 +1408,21 @@ if (!isSame) { hero.equips[t] = {...opt}; if (oldEquip?.id === 'ac_08') hero.sta
       gameState.historyLogs = []; gameState.weather = null; gameState.wTimer = 0;
       gameState.targetingAction = null; gameState.pendingDrafts = []; gameState.activeDraftHero = null;
       gameState.party = [ new Hero('h_01', '阿爾法'), new Hero('h_02', '貝塔'), new Hero('h_03', '伽瑪'), new Hero('h_04', '德爾塔') ];
-      gameState.party.forEach(h=>rebuildHooks(h));
+      const startingKits = [
+        { equips: { weapon: 'w_16' }, special: ['s_01'] },
+        { equips: { weapon: 'w_04' }, magic: ['m_01', 'm_02'] },
+        { equips: { weapon: 'w_02' }, special: ['s_05'] },
+        { equips: { weapon: 'w_05', offhand: 'o_02' }, special: ['s_04'] }
+      ];
+      gameState.party.forEach((h, i) => {
+        const kit = startingKits[i];
+        for (const [slot, id] of Object.entries(kit.equips || {})) { const db = DATABASE[slot].find(x => x.id === id); if (db) { h.equips[slot] = { ...db }; h.cardMemory[id] = 1; } }
+        for (const cat of ['magic', 'special']) for (const id of (kit[cat] || [])) { const db = DATABASE[cat].find(x => x.id === id); if (db) { h[cat].push({ id: db.id, type: cat, uses: db.maxUses, maxUses: db.maxUses }); h.cardMemory[id] = 1; } }
+        rebuildHooks(h);
+      });
       startRoom();
     }
-    window.onload = () => initGame();
+    window.onload = () => { initGame(); updateSpeedButton(); };
   </script>
 </body>
 </html>
