@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>六寶玉與封印者</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#0b1026;color:#e8ecff;font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;display:flex;justify-content:center}
+  #app{width:100%;max-width:480px;height:100dvh;display:flex;flex-direction:column;background:linear-gradient(180deg,#141b3d,#0b1026);padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+  header{padding:10px 2px 6px;display:flex;justify-content:space-between;align-items:center}
+  h1{font-size:18px;letter-spacing:2px;color:#ffd76a}
+  .gold{color:#ffd76a;font-weight:700;font-size:14px}
+  #party{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 9px;font-size:13px}
+  .card.dead{opacity:.4}
+  .card .nm{font-weight:700}
+  .card .job{color:#9fb4ff;font-size:12px}
+  .bar{height:7px;background:#222a52;border-radius:4px;margin:3px 0;overflow:hidden}
+  .bar i{display:block;height:100%;background:#4ade80}
+  .bar.mp i{background:#60a5fa}
+  #log{flex:1;min-height:130px;overflow-y:auto;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:9px;margin:8px 0;font-size:14px;line-height:1.55}
+  #log .sys{color:#ffd76a}#log .hurt{color:#fca5a5}#log .heal{color:#86efac}#log .dim{color:#93a3d8}
+  #actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding-bottom:10px;max-height:40dvh;overflow-y:auto;align-content:start}
+  button{min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#1d2757;color:#fff;font-size:15px;font-weight:700;cursor:pointer;padding:6px}
+  button:active{background:#2c3a7d}
+  button:disabled{opacity:.35}
+  button.wide{grid-column:span 2}
+  button small{display:block;font-size:11px;color:#b9c6ff;font-weight:400}
+  #enemies{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .enemy{background:rgba(255,80,80,.12);border:1px solid rgba(255,120,120,.4);border-radius:10px;padding:6px 9px;font-size:13px;text-align:center;min-width:70px}
+  .enemy .emo{font-size:26px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:10;padding:14px}
+  .modal.show{display:flex}
+  .sheet-close{position:sticky;top:0;float:right;width:auto;min-height:36px;padding:6px 14px;font-size:13px;margin:0 0 8px 8px;border-radius:999px;background:#22306e;z-index:6}
+  .sheet{background:#161e45;border:1px solid rgba(255,255,255,.3);border-radius:14px;width:100%;max-width:440px;max-height:86dvh;overflow-y:auto;padding:14px}
+  .sheet h2{color:#ffd76a;font-size:17px;margin-bottom:10px;letter-spacing:1px}
+  .sheet button{width:100%;margin-bottom:7px;text-align:left}
+  input{width:100%;min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#0b1026;color:#fff;font-size:16px;padding:8px 10px;margin-bottom:9px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>六寶玉與封印者</h1><span class="gold" id="gold"></span></header>
+  <div id="party"></div>
+  <div id="enemies"></div>
+  <div id="log"></div>
+  <div id="actions"></div>
+</div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script>
+'use strict';
+// ===== 資料：職業（致敬重製，名稱與數值重新設計）=====
+// growth: [HP,MP,攻,防,速] 每級成長；req: 轉職前置（現職或前職）；skills: [名稱,SP門檻,MP,類型,威力]
+const SK=(n,sp,mp,t,p)=>({n,sp,mp,t,p});
+const JOBS=[
+{id:'warrior',n:'戰士',type:'前衛',g:[9,1,3.2,2.2,1.2],basic:1,skills:[SK('重斬',0,3,'phys',1.5),SK('挑釁',20,4,'taunt',0),SK('破甲斬',50,6,'phys',1.8),SK('戰吼',90,8,'buffAtk',0),SK('裂地斬',140,12,'aoe',1.6)]},
+{id:'swordsman',n:'劍士',type:'前衛',g:[8,2,3.4,1.8,2],basic:1,skills:[SK('連斬',0,4,'phys2',1),SK('劍氣',20,5,'phys',1.6),SK('居合',50,7,'phys',2.1),SK('疾風劍',90,9,'phys2',1.3),SK('奧義・燕返',140,14,'phys',3)]},
+{id:'knight',n:'騎士',type:'前衛',g:[10,2,2.8,3,1],basic:1,skills:[SK('盾擊',0,3,'phys',1.3),SK('守護',20,4,'guard',0),SK('聖光斬',50,7,'phys',1.9),SK('鐵壁',90,8,'buffDef',0),SK('誓約之劍',140,13,'phys',2.8)]},
+{id:'martial',n:'武道家',type:'前衛',g:[9,1,3.3,1.6,2.6],basic:1,skills:[SK('正拳',0,2,'phys',1.4),SK('迴旋踢',20,4,'phys',1.6),SK('氣功波',50,6,'aoe',1.2),SK('蓄氣',90,5,'tension',0),SK('百裂拳',140,12,'phys2',1.8)]},
+{id:'priest',n:'僧侶',type:'支援',g:[7,4,1.8,2,1.6],basic:1,skills:[SK('治癒',0,4,'heal',1.6),SK('淨化',20,3,'cure',0),SK('群體治癒',50,10,'healAll',1.2),SK('復活',90,14,'revive',0),SK('大治癒',140,12,'heal',3.2)]},
+{id:'mage',n:'魔法師',type:'後衛',g:[6,5,2.2,1.2,1.8],basic:1,skills:[SK('火球',0,4,'magic',1.7),SK('冰錐',20,4,'magic',1.7),SK('雷電',50,7,'magic',2.1),SK('爆炎',90,11,'aoeM',1.7),SK('隕石',140,16,'aoeM',2.4)]},
+{id:'merchant',n:'商人',type:'支援',g:[7,2,2.2,1.8,2],basic:1,skills:[SK('投擲金幣',0,0,'gold',2),SK('討價還價',20,3,'buffAtk',0),SK('賄賂',50,0,'bribe',0),SK('緊急補給',90,6,'healAll',0.9),SK('黃金雨',140,0,'goldAoe',1.6)]},
+{id:'gadabout',n:'遊樂者',type:'支援',g:[7,2,2,1.4,2.8],basic:1,skills:[SK('惡作劇',0,2,'debuff',0),SK('幸運一擊',20,3,'luck',0),SK('裝死',50,2,'guard',0),SK('大笑話',90,6,'stun',0),SK('奇蹟',140,10,'miracle',0)]},
+{id:'thief',n:'盜賊',type:'前衛',g:[7,2,2.9,1.5,3.4],basic:1,skills:[SK('偷襲',0,3,'phys',1.6),SK('竊取',20,2,'steal',0),SK('毒刃',50,5,'poison',1.4),SK('煙幕',90,5,'debuff',0),SK('暗殺',140,11,'phys',3.2)]},
+{id:'shepherd',n:'牧羊人',type:'支援',g:[7,3,2,1.8,2],basic:1,skills:[SK('安撫',0,3,'heal',1.2),SK('牧羊犬',20,4,'phys',1.5),SK('草藥知識',50,5,'healAll',0.8),SK('星空指引',90,7,'buffAtk',0),SK('大地祝福',140,12,'healAll',1.8)]},
+{id:'archer',n:'弓手',type:'後衛',g:[7,2,3.1,1.4,2.8],basic:1,skills:[SK('狙擊',0,3,'phys',1.7),SK('二連射',20,5,'phys2',1.1),SK('毒箭',50,5,'poison',1.3),SK('箭雨',90,9,'aoe',1.4),SK('貫穿箭',140,12,'phys',3)]},
+{id:'monster',n:'魔物使',type:'後衛',g:[7,4,2.4,1.6,1.8],basic:1,skills:[SK('呼喚史萊姆',0,4,'magic',1.5),SK('魔物咆哮',20,4,'debuff',0),SK('呼喚狼群',50,8,'aoeM',1.4),SK('魔物之心',90,6,'heal',1.8),SK('呼喚巨龍',140,18,'aoeM',2.8)]},
+{id:'paladin',n:'聖騎士',type:'前衛',g:[10,3,3,2.8,1.4],req:['knight','priest'],skills:[SK('聖擊',0,4,'phys',1.7),SK('治癒光',20,5,'heal',1.6),SK('審判',50,8,'aoeM',1.5),SK('聖盾',90,8,'buffDef',0),SK('天罰',140,15,'phys',3.1)]},
+{id:'darkknight',n:'暗黑騎士',type:'前衛',g:[10,2,3.6,2.2,1.6],req:['knight','warrior'],skills:[SK('暗黑斬',0,4,'phys',1.8),SK('吸血劍',20,5,'drain',1.6),SK('詛咒',50,6,'debuff',0),SK('暗影爆發',90,10,'aoeM',1.8),SK('滅絕斬',140,14,'phys',3.3)]},
+{id:'berserker',n:'狂戰士',type:'前衛',g:[11,0,4,1.4,2],req:['warrior','martial'],skills:[SK('狂斬',0,0,'phys',1.9),SK('怒吼',20,0,'buffAtk',0),SK('旋風斬',50,0,'aoe',1.5),SK('不屈',90,0,'guard',0),SK('毀滅一擊',140,0,'phys',3.8)]},
+{id:'ninja',n:'忍者',type:'前衛',g:[7,3,3.3,1.5,3.8],req:['thief','archer'],skills:[SK('手裏劍',0,3,'phys',1.6),SK('分身',20,5,'guard',0),SK('火遁',50,7,'aoeM',1.6),SK('影縫',90,7,'stun',0),SK('奧義・千鳥',140,13,'phys2',2)]},
+{id:'samurai',n:'武士',type:'前衛',g:[9,2,3.7,2,2.2],req:['swordsman','ninja'],skills:[SK('拔刀斬',0,4,'phys',1.9),SK('心眼',20,4,'buffAtk',0),SK('三段斬',50,8,'phys2',1.4),SK('無想',90,6,'tension',0),SK('秘劍・櫻花',140,14,'phys',3.4)]},
+{id:'dragoon',n:'龍騎士',type:'前衛',g:[9,2,3.5,2.2,2.4],req:['archer','knight'],skills:[SK('跳躍',0,4,'phys',1.9),SK('龍槍',20,5,'phys',1.8),SK('龍息',50,8,'aoeM',1.5),SK('龍鱗',90,7,'buffDef',0),SK('天翔龍閃',140,14,'phys',3.3)]},
+{id:'monk',n:'修行僧',type:'前衛',g:[10,3,3.2,2.4,2.2],req:['martial','priest'],skills:[SK('羅漢拳',0,3,'phys',1.7),SK('治癒氣',20,5,'heal',1.7),SK('金剛身',50,6,'buffDef',0),SK('獅子吼',90,8,'stun',0),SK('如來掌',140,13,'aoe',2)]},
+{id:'blackmage',n:'黑魔導士',type:'後衛',g:[6,6,2.6,1.1,1.8],req:['mage'],skills:[SK('烈焰',0,5,'magic',2),SK('暴風雪',20,6,'aoeM',1.5),SK('雷霆',50,8,'magic',2.4),SK('暗黑',90,10,'magic',2.8),SK('末日',140,20,'aoeM',3)]},
+{id:'whitemage',n:'白魔導士',type:'支援',g:[7,6,1.9,1.8,1.8],req:['priest','mage'],skills:[SK('大治癒術',0,6,'heal',2.2),SK('聖光',20,5,'magic',1.9),SK('群體大治癒',50,14,'healAll',1.7),SK('完全復活',90,18,'revive',0),SK('奇蹟之光',140,16,'healAll',2.6)]},
+{id:'redmage',n:'赤魔導士',type:'後衛',g:[8,4,3,1.8,2.4],req:['blackmage','whitemage','mage'],skills:[SK('魔法劍',0,5,'phys',2),SK('連續魔法',20,7,'magic',2.1),SK('治癒劍',50,7,'heal',1.8),SK('加速',90,6,'buffAtk',0),SK('赤紅終曲',140,15,'aoeM',2.5)]},
+{id:'timemage',n:'時魔導士',type:'支援',g:[6,6,2.2,1.3,2.6],req:['mage','gadabout'],skills:[SK('加速術',0,5,'buffAtk',0),SK('緩速術',20,5,'debuff',0),SK('停止',50,9,'stun',0),SK('隕石雨',90,12,'aoeM',2),SK('時間崩壞',140,18,'aoeM',2.9)]},
+{id:'bluemage',n:'青魔導士',type:'後衛',g:[8,5,2.8,1.7,2],req:['monster','mage'],skills:[SK('魔物之爪',0,4,'phys',1.9),SK('毒霧',20,6,'poisonAoe',1.2),SK('白風',50,8,'healAll',1.4),SK('死之宣告',90,10,'magic',2.7),SK('青魔法奧義',140,16,'aoeM',2.7)]},
+{id:'summoner',n:'召喚士',type:'後衛',g:[6,7,2.5,1.2,1.6],req:['mage','shepherd'],skills:[SK('召喚精靈',0,6,'magic',2),SK('召喚獸群',20,8,'aoeM',1.6),SK('召喚巨人',50,11,'magic',2.6),SK('召喚鳳凰',90,14,'revive',0),SK('召喚龍神',140,22,'aoeM',3.2)]},
+{id:'sage',n:'賢者',type:'後衛',g:[7,7,2.7,1.6,2],req:['blackmage','whitemage','priest'],skills:[SK('賢者之火',0,6,'magic',2.2),SK('賢者治癒',20,7,'heal',2.2),SK('賢者之盾',50,8,'buffDef',0),SK('賢者雷電',90,11,'aoeM',2.1),SK('賢者奧義',140,18,'magic',3.4)]},
+{id:'dancer',n:'舞者',type:'支援',g:[7,3,2.6,1.5,3.2],req:['gadabout','thief'],skills:[SK('劍舞',0,4,'phys2',1.2),SK('魅惑之舞',20,5,'stun',0),SK('治癒之舞',50,7,'healAll',1.2),SK('戰舞',90,7,'buffAtk',0),SK('終幕之舞',140,12,'aoe',2.2)]},
+{id:'troubadour',n:'吟遊詩人',type:'支援',g:[7,3,2.3,1.6,2.8],req:['gadabout','shepherd'],skills:[SK('戰歌',0,4,'buffAtk',0),SK('安眠曲',20,5,'stun',0),SK('治癒之歌',50,7,'healAll',1.2),SK('英雄讚歌',90,8,'buffDef',0),SK('終焉之歌',140,13,'aoeM',2.4)]},
+{id:'chemist',n:'煉金術士',type:'支援',g:[7,4,2.4,1.8,2.2],req:['merchant','priest'],skills:[SK('投擲藥瓶',0,3,'magic',1.8),SK('混合藥劑',20,5,'heal',2),SK('爆裂瓶',50,7,'aoeM',1.7),SK('萬能藥',90,8,'cure',0),SK('賢者之石',140,14,'healAll',2.4)]},
+{id:'gambler',n:'賭徒',type:'後衛',g:[7,2,2.8,1.4,3],req:['merchant','gadabout'],skills:[SK('擲骰',0,2,'luck',0),SK('撲克飛刀',20,4,'phys2',1.2),SK('老虎機',50,6,'miracle',0),SK('全押',90,0,'gold',3.5),SK('命運輪盤',140,10,'miracle',0)]},
+{id:'assassin',n:'刺客',type:'前衛',g:[7,2,3.6,1.3,3.6],req:['thief','ninja'],skills:[SK('背刺',0,4,'phys',2),SK('毒霧彈',20,5,'poisonAoe',1.1),SK('消失',50,5,'guard',0),SK('致命一擊',90,9,'phys',2.9),SK('死神之鐮',140,13,'phys',3.6)]},
+{id:'vampire',n:'吸血鬼',type:'前衛',g:[9,4,3.4,2,2.6],req:['darkknight','thief'],skills:[SK('吸血',0,4,'drain',1.8),SK('暗黑波動',20,6,'aoeM',1.6),SK('魅惑',50,6,'stun',0),SK('不死之身',90,8,'heal',2.2),SK('真祖之力',140,15,'phys',3.4)]},
+{id:'slime',n:'史萊姆',type:'前衛',g:[10,3,2.6,2.6,1.4],req:['monster'],skills:[SK('撞擊',0,2,'phys',1.5),SK('分裂',20,5,'heal',1.6),SK('酸液',50,6,'poison',1.5),SK('硬化',90,6,'buffDef',0),SK('大王撞擊',140,12,'aoe',2.2)]},
+{id:'dragon',n:'龍',type:'前衛',g:[12,4,3.8,2.8,2],req:['dragoon','monster'],skills:[SK('龍爪',0,4,'phys',2),SK('火焰吐息',20,7,'aoeM',1.8),SK('龍鱗鎧',50,7,'buffDef',0),SK('咆哮',90,8,'stun',0),SK('滅世吐息',140,18,'aoeM',3.1)]},
+{id:'hero',n:'勇者',type:'前衛',g:[11,5,3.8,2.6,2.6],req:['paladin','sage','samurai'],skills:[SK('勇者斬',0,5,'phys',2.2),SK('治癒之光',20,7,'heal',2.2),SK('雷霆劍',50,10,'aoeM',2.1),SK('不屈之心',90,8,'buffDef',0),SK('封印之劍',140,18,'phys',3.8)]},
+{id:'angel',n:'天使',type:'支援',g:[8,6,2.4,2.2,2.2],req:['priest','whitemage'],skills:[SK('聖光彈',0,5,'magic',2),SK('天使治癒',20,7,'heal',2.3),SK('祝福',50,7,'buffDef',0),SK('復活之翼',90,14,'revive',0),SK('審判之光',140,16,'aoeM',2.6)]},
+{id:'devil',n:'惡魔',type:'後衛',g:[8,5,3.2,1.8,2.4],req:['darkmage','mage'],skills:[SK('地獄火',0,6,'magic',2.2),SK('詛咒之眼',20,5,'debuff',0),SK('靈魂吸取',50,8,'drain',2),SK('惡魔咆哮',90,8,'stun',0),SK('滅世之炎',140,18,'aoeM',3)]},
+{id:'darkmage',n:'暗魔導士',type:'後衛',g:[6,6,2.7,1.2,1.9],req:['mage','thief'],skills:[SK('暗影彈',0,5,'magic',2.1),SK('毒霧',20,6,'poisonAoe',1.2),SK('生命吸取',50,8,'drain',1.9),SK('黑暗爆發',90,11,'aoeM',2.2),SK('虛無',140,18,'magic',3.3)]},
+{id:'geomancer',n:'風水師',type:'後衛',g:[8,4,2.8,2,2],req:['shepherd','mage'],skills:[SK('地裂',0,5,'aoeM',1.5),SK('落石',20,5,'magic',2),SK('治癒之泉',50,7,'healAll',1.3),SK('地震',90,10,'aoeM',2),SK('大地之怒',140,15,'aoeM',2.7)]},
+{id:'mime',n:'模仿師',type:'支援',g:[8,4,2.9,1.9,2.8],req:['gadabout','dancer'],skills:[SK('模仿斬',0,4,'phys',1.9),SK('模仿魔法',20,6,'magic',2.1),SK('模仿治癒',50,7,'heal',2),SK('模仿之舞',90,8,'buffAtk',0),SK('完全模仿',140,14,'aoeM',2.6)]},
+{id:'barrier',n:'結界師',type:'支援',g:[7,6,2.1,2.6,1.8],req:['priest','timemage'],skills:[SK('結界彈',0,4,'magic',1.8),SK('防護結界',20,6,'buffDef',0),SK('反射結界',50,8,'guard',0),SK('治癒結界',90,9,'healAll',1.5),SK('絕對結界',140,15,'buffDef',0)]},
+{id:'healer',n:'治療師',type:'支援',g:[7,6,1.7,2,2],req:['priest','shepherd'],skills:[SK('治療術',0,4,'heal',2),SK('群體治療',20,8,'healAll',1.3),SK('淨化之光',50,6,'cure',0),SK('生命之泉',90,11,'healAll',1.9),SK('完全治療',140,14,'heal',3.6)]},
+{id:'gunmage',n:'槍魔導士',type:'後衛',g:[7,4,3.3,1.5,2.8],req:['archer','mage'],skills:[SK('魔彈',0,4,'phys',2),SK('火焰彈',20,6,'magic',2.1),SK('散彈',50,8,'aoe',1.6),SK('狙擊魔彈',90,10,'phys',2.9),SK('最終魔彈',140,15,'phys',3.5)]},
+{id:'faerie',n:'妖精',type:'支援',g:[6,6,2.3,1.4,3.4],req:['shepherd','dancer'],skills:[SK('妖精之塵',0,4,'stun',0),SK('治癒粉末',20,6,'healAll',1.2),SK('妖精魔法',50,7,'magic',2.2),SK('幸運祝福',90,7,'buffAtk',0),SK('妖精女王',140,15,'aoeM',2.6)]},
+{id:'elf',n:'精靈',type:'後衛',g:[7,5,3,1.7,3],req:['archer','mage'],skills:[SK('精靈箭',0,4,'phys',2),SK('森林魔法',20,6,'magic',2.1),SK('治癒之風',50,7,'healAll',1.3),SK('星光箭雨',90,10,'aoe',1.9),SK('精靈王之箭',140,14,'phys',3.4)]},
+{id:'darkelf',n:'暗精靈',type:'前衛',g:[7,4,3.5,1.6,3.2],req:['elf','assassin'],skills:[SK('暗影刃',0,4,'phys',2.1),SK('毒刃舞',20,6,'poison',1.8),SK('暗黑魔法',50,8,'magic',2.3),SK('影遁',90,6,'guard',0),SK('暗精靈奧義',140,14,'phys2',2.1)]},
+{id:'necromancer',n:'死靈法師',type:'後衛',g:[7,6,2.8,1.5,1.8],req:['darkmage','monster'],skills:[SK('骸骨矛',0,5,'magic',2.1),SK('召喚骷髏',20,7,'aoeM',1.5),SK('生命吸取',50,8,'drain',2),SK('死者復甦',90,13,'revive',0),SK('死亡軍團',140,18,'aoeM',2.9)]},
+{id:'beastmaster',n:'獸王',type:'前衛',g:[10,3,3.4,2.2,2.4],req:['monster','warrior'],skills:[SK('野獸爪',0,4,'phys',2),SK('咆哮',20,5,'buffAtk',0),SK('群獸奔襲',50,8,'aoe',1.7),SK('獸王之心',90,7,'heal',2),SK('萬獸之王',140,14,'phys',3.4)]},
+{id:'skullmaster',n:'骸骨使',type:'後衛',g:[8,5,3,2,1.8],req:['necromancer','monster'],skills:[SK('骨矛',0,5,'phys',2),SK('骸骨牆',20,6,'buffDef',0),SK('骸骨爆發',50,8,'aoeM',1.8),SK('骸骨治癒',90,8,'heal',2),SK('骸骨巨人',140,16,'aoeM',2.8)]},
+{id:'bubblemaster',n:'泡泡使',type:'支援',g:[8,5,2.5,2.2,2.4],req:['slime','mage'],skills:[SK('泡泡彈',0,4,'magic',1.9),SK('泡泡盾',20,6,'buffDef',0),SK('泡泡治癒',50,7,'healAll',1.3),SK('大泡泡爆發',90,10,'aoeM',2),SK('夢幻泡泡',140,14,'stun',0)]},
+{id:'arithmetician',n:'算術師',type:'後衛',g:[6,7,2.6,1.3,2.2],req:['timemage','sage'],skills:[SK('計算魔法',0,6,'magic',2.3),SK('素數治癒',20,7,'heal',2.2),SK('倍數爆發',50,9,'aoeM',2),SK('零之領域',90,10,'stun',0),SK('無限計算',140,18,'magic',3.5)]},
+{id:'onion',n:'旅人騎士',type:'前衛',g:[6,3,2.4,1.6,2.2],req:['freelancer','hero'],skills:[SK('旅人之劍',0,4,'phys',2.2),SK('旅人魔法',20,7,'magic',2.4),SK('旅人治癒',50,8,'heal',2.4),SK('旅人之心',90,8,'buffAtk',0),SK('無限旅途',140,16,'aoeM',3)]},
+{id:'archfiend',n:'魔王',type:'前衛',g:[12,6,4,2.8,2.4],req:['devil','darkknight'],skills:[SK('魔王斬',0,6,'phys',2.4),SK('地獄業火',20,9,'aoeM',2.2),SK('魔王威壓',50,8,'stun',0),SK('不死魔軀',90,10,'heal',2.6),SK('世界終焉',140,20,'aoeM',3.4)]},
+{id:'majin',n:'魔神',type:'前衛',g:[12,4,4.2,2.4,2.2],req:['berserker','devil'],skills:[SK('魔神拳',0,5,'phys',2.4),SK('魔神咆哮',20,6,'buffAtk',0),SK('大地粉碎',50,10,'aoe',2.1),SK('魔神之血',90,9,'drain',2.4),SK('滅神一擊',140,16,'phys',4)]},
+{id:'lightmage',n:'光魔導士',type:'後衛',g:[6,7,2.6,1.4,2],req:['whitemage','angel'],skills:[SK('光之矢',0,5,'magic',2.2),SK('光之治癒',20,7,'heal',2.3),SK('閃光爆發',50,9,'aoeM',2),SK('光之結界',90,8,'buffDef',0),SK('極光',140,17,'aoeM',3)]},
+{id:'fallenangel',n:'墮天使',type:'前衛',g:[9,5,3.7,2.2,2.8],req:['angel','devil'],skills:[SK('墮天之劍',0,5,'phys',2.3),SK('暗黑治癒',20,7,'heal',2.1),SK('羽翼風暴',50,9,'aoe',2),SK('墮落之心',90,8,'buffAtk',0),SK('終焉之翼',140,16,'phys',3.7)]},
+{id:'soldier',n:'士兵',type:'前衛',g:[9,2,3.3,2.6,2],req:['warrior','knight'],skills:[SK('軍刀斬',0,4,'phys',2),SK('陣形',20,5,'buffDef',0),SK('突擊',50,7,'phys',2.4),SK('援護射擊',90,8,'aoe',1.7),SK('決死突擊',140,13,'phys',3.4)]},
+{id:'mushimaster',n:'蟲使',type:'後衛',g:[7,4,2.7,1.7,2.6],req:['monster','thief'],skills:[SK('毒蟲',0,4,'poison',1.7),SK('蟲群',20,7,'aoeM',1.6),SK('麻痺粉',50,7,'stun',0),SK('蟲之治癒',90,8,'healAll',1.4),SK('蟲王降臨',140,15,'aoeM',2.7)]},
+{id:'batmaster',n:'蝙蝠使',type:'前衛',g:[8,3,3.2,1.7,3.4],req:['vampire','monster'],skills:[SK('蝙蝠爪',0,4,'phys',2),SK('吸血蝙蝠',20,6,'drain',1.9),SK('超音波',50,7,'stun',0),SK('蝙蝠群',90,9,'aoe',1.9),SK('夜之王',140,14,'phys2',2.1)]},
+{id:'mushroommaster',n:'菇菇使',type:'支援',g:[9,4,2.6,2.4,1.6],req:['shepherd','monster'],skills:[SK('孢子彈',0,4,'poison',1.6),SK('治癒孢子',20,6,'healAll',1.3),SK('毒孢子雲',50,8,'poisonAoe',1.4),SK('巨大化',90,7,'buffAtk',0),SK('菇菇大王',140,14,'aoeM',2.5)]},
+{id:'ghostmaster',n:'幽靈使',type:'後衛',g:[7,6,2.9,1.5,2.8],req:['necromancer','gadabout'],skills:[SK('幽靈彈',0,5,'magic',2.1),SK('嚇人',20,5,'stun',0),SK('附身',50,8,'drain',2),SK('幽靈群',90,10,'aoeM',2),SK('百鬼夜行',140,16,'aoeM',2.9)]},
+{id:'slimerider',n:'史萊姆騎士',type:'前衛',g:[11,3,3.2,2.8,2],req:['slime','knight'],skills:[SK('彈跳斬',0,4,'phys',2.1),SK('史萊姆盾',20,6,'buffDef',0),SK('酸液噴射',50,7,'poisonAoe',1.4),SK('合體治癒',90,8,'heal',2.2),SK('大王衝鋒',140,14,'aoe',2.4)]},
+{id:'dragonrider',n:'龍騎兵',type:'前衛',g:[11,4,3.8,2.6,2.4],req:['dragon','dragoon'],skills:[SK('龍槍突擊',0,5,'phys',2.3),SK('龍息掃射',20,8,'aoeM',2),SK('龍鱗守護',50,7,'buffDef',0),SK('天龍俯衝',90,11,'phys',3),SK('龍王降臨',140,17,'aoeM',3)]},
+{id:'birdrider',n:'巨鳥騎士',type:'前衛',g:[9,3,3.3,2,3.2],req:['archer','monster'],skills:[SK('鳥喙突刺',0,4,'phys',2),SK('疾風之翼',20,5,'buffAtk',0),SK('羽毛風暴',50,8,'aoe',1.8),SK('治癒之羽',90,8,'healAll',1.4),SK('天空霸者',140,14,'phys',3.4)]},
+{id:'celestialdragon',n:'天龍',type:'前衛',g:[13,6,4.2,3,2.6],req:['dragon','hero'],skills:[SK('天龍爪',0,6,'phys',2.5),SK('星辰吐息',20,10,'aoeM',2.4),SK('天龍鱗',50,8,'buffDef',0),SK('天龍治癒',90,10,'healAll',2),SK('宇宙終焉',140,20,'aoeM',3.5)]},
+{id:'metalslime',n:'金屬史萊姆',type:'前衛',g:[8,4,2.8,4.5,3.6],req:['slime'],skills:[SK('金屬撞擊',0,3,'phys',1.9),SK('金屬硬化',20,5,'buffDef',0),SK('逃跑',50,3,'guard',0),SK('金屬治癒',90,8,'heal',2.2),SK('金屬大王',140,13,'aoe',2.3)]},
+{id:'conqueror',n:'征服者',type:'前衛',g:[11,3,3.9,2.6,2.2],req:['soldier','berserker'],skills:[SK('征服斬',0,5,'phys',2.3),SK('威壓',20,6,'debuff',0),SK('蹂躪',50,9,'aoe',2),SK('征服者之心',90,8,'buffAtk',0),SK('天下無雙',140,15,'phys',3.8)]},
+{id:'pixie',n:'小妖精戰士',type:'前衛',g:[7,4,3.1,1.6,3.8],req:['faerie','thief'],skills:[SK('妖精劍',0,4,'phys',2),SK('閃爍',20,5,'guard',0),SK('妖精粉末',50,7,'stun',0),SK('治癒之粉',90,8,'healAll',1.5),SK('妖精女王之劍',140,13,'phys2',2.1)]},
+{id:'armamentalist',n:'魔劍士',type:'前衛',g:[9,4,3.5,2.1,2.3],req:['swordsman','mage'],skills:[SK('火焰劍',0,5,'phys',2.2),SK('冰結劍',20,6,'phys',2.2),SK('雷電劍',50,8,'aoeM',1.9),SK('魔力強化',90,7,'buffAtk',0),SK('元素奧義',140,15,'phys',3.6)]},
+{id:'freelancer',n:'自由人',type:'支援',g:[9,4,3.2,2.2,2.6],req:['hero','sage','ninja','gambler'],skills:[SK('萬能斬',0,5,'phys',2.1),SK('萬能魔法',20,7,'magic',2.3),SK('萬能治癒',50,8,'heal',2.3),SK('萬能之舞',90,9,'buffAtk',0),SK('無限可能',140,16,'aoeM',2.9)]},
+];
+const jobById=id=>JOBS.find(j=>j.id===id);
+const WEAPONS=[['木劍',4,0],['銅劍',8,120],['鐵劍',13,350],['鋼劍',19,800],['銀劍',26,1600],['秘銀劍',34,3200],['龍鱗劍',44,6500],['封印之劍',56,12000]];
+const ARMORS=[['布衣',2,0],['皮甲',5,100],['鎖子甲',9,320],['鐵鎧',14,750],['銀鎧',20,1500],['秘銀鎧',27,3000],['龍鱗鎧',35,6000],['封印之鎧',45,11000]];
+const DUNGEONS=[
+{n:'初心者草原',lv:1,floors:5,mon:[['史萊姆','🟢'],['野兔','🐰'],['小妖精','🧚']],boss:['大王史萊姆','👑']},
+{n:'幽暗森林',lv:6,floors:5,mon:[['毒蜘蛛','🕷️'],['樹精','🌳'],['野狼','🐺']],boss:['森林之王','🦁']},
+{n:'廢棄礦坑',lv:12,floors:6,mon:[['骷髏兵','💀'],['蝙蝠','🦇'],['石像鬼','🗿']],boss:['礦坑魔像','🤖']},
+{n:'熔岩洞窟',lv:20,floors:6,mon:[['火蜥蜴','🦎'],['熔岩怪','🌋'],['炎魔','🔥']],boss:['熔岩龍','🐉']},
+{n:'封印神殿',lv:30,floors:7,mon:[['暗黑騎士','♞'],['巫妖','🧙'],['惡魔','😈']],boss:['封印者','👁️']},
+{n:'天空遺跡',lv:42,floors:7,mon:[['石像守衛','🗽'],['雷鳥','🦅'],['天使兵','👼']],boss:['天空守護者','🪽']},
+{n:'深海神殿',lv:55,floors:8,mon:[['海蛇','🐍'],['深海魚人','🧜'],['巨型章魚','🐙']],boss:['深海之主','🦑']},
+{n:'終焉之地',lv:70,floors:8,mon:[['終焉騎士','♟️'],['虛無獸','🌑'],['滅世魔','👹']],boss:['終焉之龍','🐲']},
+{n:'鳳凰神殿',lv:45,floors:6,mon:[['火焰鳥','🦩'],['聖殿守衛','🛡️'],['光之精靈','✨']],boss:['鳳凰','🐦‍🔥'],special:'phoenix'},
+];
+const ACCESSORIES=[
+{id:'acc_atk',n:'力量戒指',price:400,desc:'攻 +6',bonus:{atk:6}},
+{id:'acc_def',n:'守護墜飾',price:400,desc:'防 +6',bonus:{def:6}},
+{id:'acc_agi',n:'疾風耳環',price:450,desc:'速 +8',bonus:{agi:8}},
+{id:'acc_hp',n:'生命寶珠',price:600,desc:'HP +80',bonus:{hp:80}},
+{id:'acc_mp',n:'魔力水晶',price:600,desc:'MP +40',bonus:{mp:40}},
+{id:'acc_life',n:'吸血戒指',price:1500,desc:'攻擊吸血 15%',bonus:{lifesteal:0.15}},
+{id:'acc_exp',n:'經驗徽章',price:1800,desc:'經驗 +25%',bonus:{exp:0.25}},
+{id:'acc_gold',n:'黃金護符',price:1800,desc:'金幣 +25%',bonus:{gold:0.25}},
+{id:'acc_all',n:'封印者之證',price:5000,desc:'全能力 +10',bonus:{atk:10,def:10,agi:10,hp:60,mp:30}},
+];
+const accById=id=>ACCESSORIES.find(a=>a.id===id);
+const ORBS=[{id:'silver',n:'銀寶玉',emo:'⚪',day:1},{id:'red',n:'紅寶玉',emo:'🔴',day:2},{id:'blue',n:'藍寶玉',emo:'🔵',day:3},
+{id:'green',n:'綠寶玉',emo:'🟢',day:4},{id:'yellow',n:'黃寶玉',emo:'🟡',day:5},{id:'purple',n:'紫寶玉',emo:'🟣',day:6}];
+const JOB_ITEMS={slime:'史萊姆之心',metalslime:'金屬之心',dragon:'龍之心',vampire:'吸血鬼之牙',assassin:'暗殺者徽章',
+mime:'模仿面具',barrier:'結界水晶',angel:'天使之羽',devil:'惡魔之角',necromancer:'死靈之書',celestialdragon:'天龍鱗片',
+archfiend:'魔王之證',hero:'勇者徽章',faerie:'妖精粉末',elf:'精靈之弓弦',darkelf:'暗精靈耳環'};
+const SEEDS={seed_hp:{n:'生命種子',desc:'HP 基礎 +10',stat:'hp',v:10,price:800},seed_mp:{n:'魔力種子',desc:'MP 基礎 +6',stat:'mp',v:6,price:800},
+seed_atk:{n:'力量種子',desc:'攻基礎 +2',stat:'atk',v:2,price:1000},seed_def:{n:'守護種子',desc:'防基礎 +2',stat:'def',v:2,price:1000},
+seed_agi:{n:'疾風種子',desc:'速基礎 +2',stat:'agi',v:2,price:1000}};
+const ITEMS={herb:{n:'藥草',price:30,desc:'回復 HP 60'},ether:{n:'魔力水',price:50,desc:'回復 MP 30'},feather:{n:'復活羽毛',price:200,desc:'復活並回復一半 HP'}};
+// ===== 狀態 =====
+let S=null;
+function newChar(name,jobId,isPlayer){
+  return {name,job:jobId,prevJob:null,lv:1,exp:0,spByJob:{},mastered:[],jobChanges:0,
+    base:{hp:60,mp:20,atk:10,def:6,agi:8},hp:0,mp:0,weapon:0,armor:0,acc:null,isPlayer:!!isPlayer,tension:0,guard:false,poison:0,stun:0};
+}
+function stats(c){
+  const j=jobById(c.job),lv=c.lv;
+  const acc=c.acc?accById(c.acc):null;const b=acc?acc.bonus:{};
+  return {maxHp:Math.floor(c.base.hp+j.g[0]*lv*2.2+(b.hp||0)),maxMp:Math.floor(c.base.mp+j.g[1]*lv*1.6+(b.mp||0)),
+    atk:Math.floor(c.base.atk+j.g[2]*lv+(c.weapon>=0?WEAPONS[c.weapon][1]:0)+(b.atk||0)),
+    def:Math.floor(c.base.def+j.g[3]*lv+(c.armor>=0?ARMORS[c.armor][1]:0)+(b.def||0)),
+    agi:Math.floor(c.base.agi+j.g[4]*lv+(b.agi||0))};
+}
+function accBonus(c,key){const a=c.acc?accById(c.acc):null;return a?(a.bonus[key]||0):0;}
+function fullHeal(c){const s=stats(c);c.hp=s.maxHp;c.mp=s.maxMp;c.poison=0;c.stun=0;c.tension=0;}
+function skillsOf(c){
+  const out=[];
+  for(const jid of [c.job,c.prevJob]){ if(!jid)continue; const j=jobById(jid); const sp=c.spByJob[jid]||0;
+    for(const sk of j.skills) if(sp>=sk.sp) out.push({...sk,jobName:j.n}); }
+  return out;
+}
+function newGame(name,jobId){
+  const p=newChar(name,jobId,true);
+  const companions=[newChar('小雪','priest'),newChar('阿鐵','warrior'),newChar('莉莉','mage')];
+  S={party:[p,...companions],gold:300,items:{herb:3,ether:1,feather:0},kills:0,quests:0,inventory:{weapon:[],armor:[],acc:[]},orbs:{},keyItems:[],seeds:{},dex:{},fatigue:{},autoBattle:false,phoenix:false,sealWins:0,arenaWins:0};
+  S.party.forEach(fullHeal); save(); log(`歡迎來到這個世界，${name}！`,'sys');
+  log('在城鎮準備好後，前往任務地城冒險吧。等級 20 後可在轉職神殿轉職。','dim'); renderTown();
+}
+function save(){try{localStorage.setItem('party2_remake_v1',JSON.stringify(S));}catch(e){}}
+function load(){try{const d=localStorage.getItem('party2_remake_v1');if(d){S=JSON.parse(d);return true;}}catch(e){}return false;}
+// ===== UI =====
+const $=id=>document.getElementById(id);
+function log(t,cls){const d=document.createElement('div');if(cls)d.className=cls;d.textContent=t;$('log').appendChild(d);$('log').scrollTop=$('log').scrollHeight;}
+function renderParty(){
+  $('gold').textContent='💰 '+S.gold;
+  $('party').innerHTML=S.party.map((c,i)=>{const s=stats(c);const j=jobById(c.job);
+    return `<div class="card ${c.hp<=0?'dead':''}"><span class="nm">${i+1}. ${c.name}</span> <span class="job">${j.n} Lv${c.lv}${c.tension?' 🔥'.repeat(c.tension):''}</span>
+    <div class="bar"><i style="width:${Math.max(0,c.hp/s.maxHp*100)}%"></i></div>HP ${Math.max(0,c.hp)}/${s.maxHp}
+    <div class="bar mp"><i style="width:${Math.max(0,c.mp/s.maxMp*100)}%"></i></div>MP ${c.mp}/${s.maxMp} SP ${c.spByJob[c.job]||0}</div>`;}).join('');
+}
+function setActions(list){
+  $('actions').innerHTML='';
+  for(const a of list){const b=document.createElement('button');if(a.wide)b.className='wide';
+    b.innerHTML=a.label+(a.sub?`<small>${a.sub}</small>`:'');b.disabled=!!a.disabled;b.onclick=a.fn;$('actions').appendChild(b);}
+}
+let sheetBack=null;
+function showSheet(html,backFn){
+  sheetBack=backFn||null;
+  const sh=$('sheet');
+  const canBack=!!(typeof S!=='undefined'&&S&&S.party);
+  sh.innerHTML=(canBack?'<button class="sheet-close" onclick="sheetBackPressed()">← 返回</button>':'')+html;
+  sh.scrollTop=0;$('modal').classList.add('show');
+}
+function sheetBackPressed(){if(sheetBack){const f=sheetBack;sheetBack=null;f();}else hideSheet();}
+function hideSheet(){$('modal').classList.remove('show');}
+// ===== 城鎮 =====
+function renderTown(){
+  $('enemies').innerHTML='';renderParty();
+  setActions([
+    {label:'⚔️ 任務地城',fn:showDungeons},{label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},
+    {label:'🛒 商店',fn:showShop},{label:'🏨 旅店',sub:'50G 全回復',fn:inn},
+    {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'Lv25 挑戰封印者',fn:startSeal},{label:'🏰 公會',fn:showGuild},{label:'🏠 Home 據點',fn:showHome},{label:'📋 角色狀態',fn:showStatus},
+    {label:'🏆 排名榜',fn:showRanking},{label:'💾 存檔碼',fn:showSaveCode},
+    {label:(S.autoBattle?'🤖 自動戰鬥：開':'🤖 自動戰鬥：關'),wide:true,fn:()=>{S.autoBattle=!S.autoBattle;log('自動戰鬥 '+(S.autoBattle?'開啟':'關閉')+'。','sys');save();renderTown();}},
+  ]);
+}
+function inn(){if(S.gold<50){log('金幣不足。','hurt');return;}S.gold-=50;S.party.forEach(fullHeal);log('在旅店好好休息了一晚，全員回復！','heal');save();renderTown();}
+function showDungeons(){
+  showSheet('<h2>選擇任務地城</h2>'+DUNGEONS.map((d,i)=>{
+    const locked=d.special==='phoenix'&&!S.phoenix;
+    const fat=S.fatigue[d.n]||0;
+    return `<button ${locked?'disabled':''} onclick="startDungeon(${i})">${d.n}${locked?' 🔒':''}<small>建議 Lv${d.lv}・${d.floors} 層${locked?'・需奉獻六寶玉喚醒鳳凰':''}${fat>=3?'・疲勞中（獎勵減少）':''}</small></button>`;}).join('')+
+    '<button onclick="hideSheet()">返回</button>');
+}
+let jobMemberIdx=0;
+function showJobs(idx){
+  jobMemberIdx=(typeof idx==='number')?idx:0;
+  const p=S.party[jobMemberIdx];
+  const memberBtns=S.party.map((c,i)=>`<button onclick="showJobs(${i})" style="${i===jobMemberIdx?'background:#3a4a9d':''}">${c.name}（${jobById(c.job).n} Lv${c.lv}）</button>`).join('');
+  const rows=JOBS.map(j=>{
+    const isCur=p.job===j.id;
+    const reqOk=(!j.req||j.req.includes(p.job)||j.req.includes(p.prevJob))&&(!JOB_ITEMS[j.id]||S.keyItems.includes(JOB_ITEMS[j.id]));
+    const can=!isCur&&p.lv>=20&&reqOk;
+    const reqTxt=(j.basic?'基本職業':('前置：'+j.req.map(r=>jobById(r).n).join('／')))+(JOB_ITEMS[j.id]?('・需道具【'+JOB_ITEMS[j.id]+'】'+(S.keyItems.includes(JOB_ITEMS[j.id])?'✓':'✗')):'');
+    return `<button ${can?'':'disabled'} onclick="changeJob('${j.id}')">${j.n}（${j.type}）${isCur?'【現職】':''}${p.mastered.includes(j.id)?'★精通':''}<small>${reqTxt}・SP ${p.spByJob[j.id]||0}</small></button>`;
+  }).join('');
+  showSheet(`<h2>轉職神殿</h2>${memberBtns}<p style="font-size:13px;color:#ffd76a;margin:6px 0">${p.name}（現職：${jobById(p.job).n} Lv${p.lv}）</p><p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">轉職後等級回到 1，保留現職＋前職技能；精通職業的 SP 永久保留。</p>${rows}<button onclick="hideSheet()">返回</button>`);
+}
+function changeJob(jobId){
+  const p=S.party[jobMemberIdx];const old=jobById(p.job);
+  if((p.spByJob[p.job]||0)>=140&&!p.mastered.includes(p.job)){p.mastered.push(p.job);log(`★ 精通了${old.n}！SP 永久保留。`,'sys');}
+  if(!p.mastered.includes(p.job)) p.spByJob[p.job]=0;
+  if(JOB_ITEMS[jobId]){const ii=S.keyItems.indexOf(JOB_ITEMS[jobId]);if(ii>=0)S.keyItems.splice(ii,1);}
+  p.prevJob=p.job;p.job=jobId;p.lv=1;p.exp=0;p.jobChanges++;
+  // 隊友同步轉職保持平衡：等級跟隨
+  log(`✨ ${p.name} 從${old.n}轉職為${jobById(jobId).n}！（第 ${p.jobChanges} 次轉職）`,'sys');
+  fullHeal(p);hideSheet();save();renderTown();
+}
+function showShop(){
+  const p=S.party[0];const unlock=Math.min(7,1+Math.floor(p.jobChanges/2)+Math.floor(p.lv/10));
+  let h='<h2>商店</h2>';
+  WEAPONS.forEach((w,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=w[2]?'':'disabled'} onclick="buyEquip('weapon',${i})">⚔️ ${w[0]}（攻+${w[1]}）<small>${w[2]}G・買入裝備庫</small></button>`;});
+  ARMORS.forEach((a,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=a[2]?'':'disabled'} onclick="buyEquip('armor',${i})">🛡️ ${a[0]}（防+${a[1]}）<small>${a[2]}G・買入裝備庫</small></button>`;});
+  ACCESSORIES.forEach(a=>{h+=`<button ${S.gold>=a.price?'':'disabled'} onclick="buyAcc('${a.id}')">💍 ${a.n}（${a.desc}）<small>${a.price}G・買入裝備庫</small></button>`;});
+  for(const k in ITEMS){const it=ITEMS[k];h+=`<button ${S.gold>=it.price?'':'disabled'} onclick="buyItem('${k}')">${it.n}（持有 ${S.items[k]}）<small>${it.desc}・${it.price}G</small></button>`;}
+  h+='<button onclick="hideSheet()">返回</button>';showSheet(h);
+}
+function buyEquip(kind,i){const item=kind==='weapon'?WEAPONS[i]:ARMORS[i];if(S.gold<item[2])return;S.gold-=item[2];S.inventory[kind].push(i);log(`${item[0]} 已放入裝備庫（角色狀態可穿戴）。`,'sys');save();renderParty();showShop();}
+function buyAcc(id){const a=accById(id);if(S.gold<a.price)return;S.gold-=a.price;S.inventory.acc.push(id);log(`${a.n} 已放入裝備庫。`,'sys');save();renderParty();showShop();}
+function buyItem(k){const it=ITEMS[k];if(S.gold<it.price)return;S.gold-=it.price;S.items[k]++;log(`買了${it.n}。`);save();renderParty();showShop();}
+function showStatus(){
+  const rows=S.party.map((c,ci)=>{const s=stats(c);const j=jobById(c.job);
+    return `<div class="card" style="margin-bottom:7px"><span class="nm">${c.name}</span> <span class="job">${j.n}${c.prevJob?'／'+jobById(c.prevJob).n:''} Lv${c.lv}</span><br>
+    HP ${c.hp}/${s.maxHp} MP ${c.mp}/${s.maxMp} 攻 ${s.atk} 防 ${s.def} 速 ${s.agi}<br>
+    <span style="color:#ffd76a;font-size:12px">⚔️ ${c.weapon>=0?WEAPONS[c.weapon][0]+'（攻+'+WEAPONS[c.weapon][1]+'）':'無武器'}　🛡️ ${c.armor>=0?ARMORS[c.armor][0]+'（防+'+ARMORS[c.armor][1]+'）':'無防具'}　💍 ${c.acc?accById(c.acc).n+'（'+accById(c.acc).desc+'）':'無飾品'}</span><br>
+    <span style="color:#b9c6ff;font-size:12px">技能：${skillsOf(c).map(k=>k.n).join('、')||'無'}</span>
+    <button onclick="showEquip(${ci})" style="margin-top:6px;min-height:40px">🎽 裝備管理</button></div>`;}).join('');
+  showSheet(`<h2>角色狀態（擊敗 ${S.kills} 隻・任務 ${S.quests} 次・競技場 ${S.arenaWins||0} 勝・封印戰 ${S.sealWins||0} 勝）</h2>${rows}<div class="card" style="margin-bottom:7px">🎒 道具：${Object.keys(ITEMS).map(k=>ITEMS[k].n+' ×'+S.items[k]).join('　')}</div><button onclick="hideSheet()">返回</button>`);
+}
+function showSaveCode(){
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  showSheet(`<h2>存檔碼</h2><p style="font-size:13px;color:#b9c6ff;margin-bottom:8px">複製保存，或貼上舊存檔碼讀取。</p>
+  <input id="savecode" value="${code}"><button onclick="importCode()">讀取存檔碼</button><button onclick="hideSheet()">返回</button>`);
+}
+function importCode(){try{S=JSON.parse(decodeURIComponent(escape(atob($('savecode').value.trim()))));hideSheet();log('存檔讀取完成。','sys');save();renderTown();}catch(e){log('存檔碼無效。','hurt');}}
+// ===== 裝備管理 =====
+let equipMemberIdx=0;
+function showEquip(idx){
+  equipMemberIdx=idx;const c=S.party[idx];
+  const slotBtn=(kind,label,curName)=>{
+    const inv=S.inventory[kind];
+    let h=`<p style="color:#ffd76a;font-size:13px;margin:8px 0 5px">${label}：${curName}</p>`;
+    inv.forEach((item,ii)=>{
+      const name=kind==='acc'?accById(item).n+'（'+accById(item).desc+'）':(kind==='weapon'?WEAPONS[item][0]+'（攻+'+WEAPONS[item][1]+'）':ARMORS[item][0]+'（防+'+ARMORS[item][1]+'）');
+      h+=`<button onclick="equipItem('${kind}',${ii})">穿戴 ${name}</button>`;
+    });
+    if(!inv.length)h+='<p style="font-size:12px;color:#93a3d8">裝備庫中沒有此類裝備（商店購買或地城掉落）</p>';
+    const has=kind==='acc'?!!c.acc:c[kind]>=0;
+    if(has)h+=`<button onclick="unequipItem('${kind}')">卸下目前${label}</button>`;
+    return h;
+  };
+  showSheet(`<h2>🎽 ${c.name} 的裝備</h2>
+  ${slotBtn('weapon','⚔️ 武器',c.weapon>=0?WEAPONS[c.weapon][0]:'無')}
+  ${slotBtn('armor','🛡️ 防具',c.armor>=0?ARMORS[c.armor][0]:'無')}
+  ${slotBtn('acc','💍 飾品',c.acc?accById(c.acc).n:'無')}
+  <button onclick="showStatus()">返回狀態</button>`,()=>showStatus());
+}
+function equipItem(kind,invIdx){
+  const c=S.party[equipMemberIdx];const item=S.inventory[kind][invIdx];
+  if(item===undefined)return;
+  S.inventory[kind].splice(invIdx,1);
+  const old=c[kind];
+  if(kind==='acc'){if(old)S.inventory.acc.push(old);c.acc=item;log(`${c.name} 裝備了${accById(item).n}。`,'sys');}
+  else{if(old>=0)S.inventory[kind].push(old);c[kind]=item;log(`${c.name} 裝備了${kind==='weapon'?WEAPONS[item][0]:ARMORS[item][0]}。`,'sys');}
+  const s=stats(c);c.hp=Math.min(c.hp,s.maxHp);c.mp=Math.min(c.mp,s.maxMp);
+  save();renderParty();showEquip(equipMemberIdx);
+}
+function unequipItem(kind){
+  const c=S.party[equipMemberIdx];
+  if(kind==='acc'){if(c.acc)S.inventory.acc.push(c.acc);c.acc=null;}
+  else{if(c[kind]>=0)S.inventory[kind].push(c[kind]);c[kind]=-1;}
+  const s=stats(c);c.hp=Math.min(c.hp,s.maxHp);c.mp=Math.min(c.mp,s.maxMp);
+  log(`${c.name} 卸下了裝備。`);save();renderParty();showEquip(equipMemberIdx);
+}
+// ===== 地城與戰鬥 =====
+let D=null; // {dungeon,floor,enemies,turnQueue}
+function startDungeon(i){
+  hideSheet();const d=DUNGEONS[i];
+  // 隊友等級同步玩家（±2）
+  S.party.slice(1).forEach(c=>{c.lv=Math.max(1,S.party[0].lv+Math.floor(Math.random()*3)-1);c.weapon=Math.max(c.weapon,Math.min(7,Math.floor(c.lv/8)));c.armor=Math.max(c.armor,Math.min(7,Math.floor(c.lv/8)));const s=stats(c);c.hp=Math.min(c.hp<=0?s.maxHp:c.hp,s.maxHp);c.mp=s.maxMp;});
+  D={dungeon:d,floor:1,enemies:[]};
+  log(`⚔️ 進入${d.n}！`,'sys');nextFloor();
+}
+function spawnEnemies(){
+  const d=D.dungeon;const isBoss=D.floor>=d.floors;
+  const avgLv=S.party.reduce((s,c)=>s+c.lv,0)/4;
+  const scale=1+(d.lv-1)*0.16+(D.floor-1)*0.12+Math.max(0,avgLv-d.lv)*0.05;
+  if(isBoss){const[n,e]=d.boss;D.enemies=[{name:n,emo:e,hp:Math.floor(420*scale),maxHp:Math.floor(420*scale),atk:Math.floor(26*scale),def:Math.floor(10*scale),agi:12,boss:true,poison:0,stun:0}];}
+  else{const count=2+Math.floor(Math.random()*3);D.enemies=Array.from({length:count},()=>{
+    const[n,e]=d.mon[Math.floor(Math.random()*d.mon.length)];
+    const hp=Math.floor((55+Math.random()*35)*scale);
+    const cls=['physical','magic','breath','dance','song'][Math.floor(Math.random()*5)];
+    return {name:n,emo:e,hp,maxHp:hp,atk:Math.floor((11+Math.random()*5)*scale),def:Math.floor(4*scale),agi:6+Math.random()*8,poison:0,stun:0,resistClass:cls};});}
+  log(isBoss?`👑 ${D.enemies[0].name} 出現了！`:`第 ${D.floor} 層：${D.enemies.map(e=>e.name).join('、')} 出現！`);
+}
+function nextFloor(){spawnEnemies();renderBattle();playerTurn();}
+function renderEnemies(){
+  $('enemies').innerHTML=D?D.enemies.map(e=>`<div class="enemy" style="${e.hp<=0?'opacity:.3':''}"><div class="emo">${e.emo}</div>${e.name}<br>HP ${Math.max(0,e.hp)}/${e.maxHp}</div>`).join(''):'';
+}
+function renderBattle(){renderParty();renderEnemies();}
+const aliveParty=()=>S.party.filter(c=>c.hp>0);
+const aliveEnemies=()=>D.enemies.filter(e=>e.hp>0);
+const TENSION_MULT=[1,1.75,3,5,8];
+function playerTurn(){
+  if(!checkBattleEnd())return;
+  const p=S.party[0];
+  if(p.hp<=0){log('你倒下了，隊友繼續戰鬥…','dim');setTimeout(aiRound,600);return;}
+  if(p.stun>0){p.stun--;log(`${p.name} 無法行動！`,'hurt');setTimeout(aiRound,600);return;}
+  renderBattle();
+  if(S.autoBattle){
+    setActions([{label:'🤖 自動戰鬥中…（點此關閉）',wide:true,fn:()=>{S.autoBattle=false;save();playerTurn();}}]);
+    setTimeout(()=>{
+      if(!D||!aliveEnemies().length)return;
+      const sks=skillsOf(p).filter(k=>p.mp>=k.mp&&['phys','phys2','magic','aoe','aoeM','drain','heal','healAll'].includes(k.t));
+      const hurt=aliveParty().some(t=>t.hp/stats(t).maxHp<0.4);
+      const healSk=sks.find(k=>k.t==='heal'||k.t==='healAll');
+      if(healSk&&hurt){useSkill(p,healSk);return;}
+      const atkSk=sks.filter(k=>k.t!=='heal'&&k.t!=='healAll');
+      if(atkSk.length&&Math.random()<0.6){useSkill(p,atkSk[Math.floor(Math.random()*atkSk.length)]);return;}
+      doAttack(p,aliveEnemies()[Math.floor(Math.random()*aliveEnemies().length)]);
+    },650);
+    return;
+  }
+  setActions([
+    {label:'⚔️ 攻擊',fn:()=>pickTarget(e=>doAttack(p,e))},
+    {label:'✨ 技能',fn:showSkills},
+    {label:'🔥 蓄力',sub:'張力 '+p.tension+'/4',fn:()=>{p.tension=Math.min(4,p.tension+1);log(`${p.name} 蓄力！張力 ${p.tension} 段。`);afterPlayer();}},
+    {label:'🛡️ 防禦',fn:()=>{p.guard=true;log(`${p.name} 採取防禦姿態。`);afterPlayer();}},
+    {label:'🎒 道具',fn:showItems},
+    {label:'🏃 逃跑',fn:()=>{if(Math.random()<0.7){log('成功逃回城鎮。','sys');D=null;renderTown();}else{log('逃跑失敗！','hurt');afterPlayer();}}},
+  ]);
+}
+function pickTarget(cb){
+  setActions(aliveEnemies().map(e=>({label:`${e.emo} ${e.name}`,sub:'HP '+e.hp,fn:()=>cb(e)}))
+    .concat([{label:'返回',wide:true,fn:playerTurn}]));
+}
+function showSkills(){
+  const p=S.party[0];const sks=skillsOf(p);
+  if(!sks.length){log('還沒有學會技能。','dim');return;}
+  setActions(sks.map(sk=>({label:sk.n,sub:`${sk.jobName}・MP ${sk.mp}`,disabled:p.mp<sk.mp,fn:()=>useSkill(p,sk)}))
+    .concat([{label:'返回',wide:true,fn:playerTurn}]));
+}
+function showItems(){
+  setActions(Object.keys(ITEMS).map(k=>({label:ITEMS[k].n,sub:'持有 '+S.items[k],disabled:S.items[k]<=0,fn:()=>useItem(k)}))
+    .concat([{label:'返回',wide:true,fn:playerTurn}]));
+}
+function useItem(k){
+  const p=S.party[0];S.items[k]--;const s=stats(p);
+  if(k==='herb'){const t=aliveParty().sort((a,b)=>a.hp/stats(a).maxHp-b.hp/stats(b).maxHp)[0];t.hp=Math.min(stats(t).maxHp,t.hp+60);log(`${t.name} 回復 60 HP。`,'heal');}
+  if(k==='ether'){p.mp=Math.min(s.maxMp,p.mp+30);log(`${p.name} 回復 30 MP。`,'heal');}
+  if(k==='feather'){const t=S.party.find(c=>c.hp<=0);if(t){t.hp=Math.floor(stats(t).maxHp/2);log(`${t.name} 復活了！`,'heal');}else log('沒有倒下的隊友。','dim');}
+  afterPlayer();
+}
+function damageCalc(atk,def,power){return Math.max(1,Math.floor((atk*power-def*0.6)*(0.9+Math.random()*0.2)));}
+function skillClass(c,sk){
+  if(['dancer','pixie'].includes(c.job))return 'dance';
+  if(['troubadour'].includes(c.job))return 'song';
+  if(['dragon','celestialdragon','slime','metalslime'].includes(c.job))return 'breath';
+  if(sk&&['magic','aoeM','poisonAoe'].includes(sk.t))return 'magic';
+  return 'physical';
+}
+function hurtEnemy(e,dmg,src,cls){
+  if(cls&&e.resistClass){
+    if(cls===e.resistClass){dmg=Math.floor(dmg*0.6);log(`${e.name} 抗性！傷害減少。`,'dim');}
+    else if(Math.random()<0.18){dmg=Math.floor(dmg*1.4);log(`弱點命中！`,'sys');}
+  }
+  e.hp-=dmg;log(`${src} 對${e.name}造成 ${dmg} 傷害！`);
+  if(e.hp<=0){log(`${e.name} 被打倒了！`,'sys');S.kills++;
+    if(!S.dex[e.name]){S.dex[e.name]=1;log(`📖 圖鑑登錄：${e.emo} ${e.name}`,'sys');}
+    else S.dex[e.name]++;
+    if(Math.random()<0.08)log(`💗 ${e.name} 跟你交了朋友！（圖鑑收藏）`,'heal');
+  }
+}
+function doAttack(c,e){
+  const s=stats(c);const mult=TENSION_MULT[c.tension];c.tension=0;
+  const _d=damageCalc(s.atk,e.def,mult);hurtEnemy(e,_d,c.name);
+  const _ls=accBonus(c,'lifesteal');if(_ls>0&&c.hp>0)c.hp=Math.min(s.maxHp,c.hp+Math.floor(_d*_ls));
+  afterPlayer();
+}
+function useSkill(c,sk){
+  const needTarget=['phys','phys2','magic','drain','poison','gold','luck'].includes(sk.t);
+  const exec=(e)=>{
+    const _cls=skillClass(c,sk);
+    c.mp-=sk.mp;const s=stats(c);const mult=TENSION_MULT[c.tension];
+    const consume=()=>{if(!['guard','buffAtk','buffDef','tension'].includes(sk.t))c.tension=0;};
+    switch(sk.t){
+      case 'phys':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);break;
+      case 'phys2':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);if(e.hp>0)hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);break;
+      case 'magic':hurtEnemy(e,damageCalc(s.atk+18,e.def*0.4,sk.p*mult),`${c.name}的${sk.n}`);break;
+      case 'aoe':aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk,x.def,sk.p*mult),`${c.name}的${sk.n}`));break;
+      case 'aoeM':aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+18,x.def*0.4,sk.p*mult),`${c.name}的${sk.n}`));break;
+      case 'drain':{const d=damageCalc(s.atk,e.def,sk.p*mult);hurtEnemy(e,d,`${c.name}的${sk.n}`);c.hp=Math.min(s.maxHp,c.hp+Math.floor(d/2));log(`${c.name} 吸收了 ${Math.floor(d/2)} HP。`,'heal');break;}
+      case 'poison':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);if(e.hp>0){e.poison=3;log(`${e.name} 中毒了！`);}break;
+      case 'poisonAoe':aliveEnemies().slice().forEach(x=>{hurtEnemy(x,damageCalc(s.atk+10,x.def*0.5,sk.p*mult),`${c.name}的${sk.n}`);if(x.hp>0)x.poison=3;});break;
+      case 'heal':{const t=aliveParty().sort((a,b)=>a.hp/stats(a).maxHp-b.hp/stats(b).maxHp)[0];const v=Math.floor((30+s.atk*sk.p)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);log(`${c.name}的${sk.n}：${t.name} 回復 ${v} HP。`,'heal');break;}
+      case 'healAll':aliveParty().forEach(t=>{const v=Math.floor((22+s.atk*sk.p*0.8)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);});log(`${c.name}的${sk.n}：全隊回復！`,'heal');break;
+      case 'revive':{const t=S.party.find(x=>x.hp<=0);if(t){t.hp=Math.floor(stats(t).maxHp/2);log(`${t.name} 復活了！`,'heal');}else log('沒有倒下的隊友。','dim');break;}
+      case 'cure':aliveParty().forEach(t=>{t.poison=0;t.stun=0;});log(`${c.name}的${sk.n}：全隊異常狀態解除。`,'heal');break;
+      case 'buffAtk':aliveParty().forEach(t=>t.buffAtk=3);log(`${c.name}的${sk.n}：全隊攻擊上升！`);break;
+      case 'buffDef':aliveParty().forEach(t=>t.buffDef=3);log(`${c.name}的${sk.n}：全隊防禦上升！`);break;
+      case 'guard':c.guard=true;log(`${c.name}的${sk.n}：進入守護姿態。`);break;
+      case 'taunt':c.taunt=2;log(`${c.name} 挑釁敵人！`);break;
+      case 'tension':c.tension=Math.min(4,c.tension+2);log(`${c.name}的${sk.n}：張力 ${c.tension} 段！`);break;
+      case 'debuff':aliveEnemies().forEach(x=>x.debuff=3);log(`${c.name}的${sk.n}：敵人弱化！`);break;
+      case 'stun':aliveEnemies().forEach(x=>{if(Math.random()<0.55)x.stun=1;});log(`${c.name}的${sk.n}！`);break;
+      case 'gold':{const cost=Math.min(S.gold,50);S.gold-=cost;hurtEnemy(e,damageCalc(s.atk+cost*0.5,e.def,sk.p*mult),`${c.name}的${sk.n}`);break;}
+      case 'goldAoe':{const cost=Math.min(S.gold,80);S.gold-=cost;aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+cost*0.4,x.def,sk.p*mult),`${c.name}的${sk.n}`));break;}
+      case 'bribe':{const cost=Math.min(S.gold,100);S.gold-=cost;log(`${c.name} 花 ${cost}G 賄賂，敵人攻勢減弱！`);aliveEnemies().forEach(x=>x.debuff=3);break;}
+      case 'steal':{const g=20+Math.floor(Math.random()*60);S.gold+=g;log(`${c.name} 偷到了 ${g}G！`,'sys');break;}
+      case 'luck':{const r=Math.random();if(r<0.4&&aliveEnemies().length)hurtEnemy(aliveEnemies()[0],damageCalc(s.atk,aliveEnemies()[0].def,3*mult),`${c.name}的${sk.n}`);else if(r<0.7){c.hp=Math.min(s.maxHp,c.hp+50);log(`${c.name} 回復 50 HP。`,'heal');}else log('什麼都沒發生…','dim');break;}
+      case 'miracle':{const r=Math.random();if(r<0.35)aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+25,x.def,2.2*mult),`${c.name}的${sk.n}`));else if(r<0.7){aliveParty().forEach(t=>t.hp=Math.min(stats(t).maxHp,t.hp+70));log('奇蹟！全隊回復。','heal');}else log('奇蹟沒有發生…','dim');break;}
+    }
+    consume();afterPlayer();
+  };
+  if(needTarget&&c.isPlayer)pickTarget(exec);
+  else exec(aliveEnemies()[Math.floor(Math.random()*Math.max(1,aliveEnemies().length))]);
+}
+function afterPlayer(){renderBattle();if(!checkBattleEnd())return;setTimeout(aiRound,550);}
+function aiRound(){
+  // 隊友 AI
+  for(const c of S.party.slice(1)){
+    if(c.hp<=0||!aliveEnemies().length)continue;
+    if(c.stun>0){c.stun--;log(`${c.name} 無法行動！`,'hurt');continue;}
+    const sks=skillsOf(c).filter(k=>c.mp>=k.mp);
+    const healSk=sks.find(k=>k.t==='heal'||k.t==='healAll');
+    const hurt=aliveParty().some(t=>t.hp/stats(t).maxHp<0.4);
+    if(healSk&&hurt){useSkillAI(c,healSk);continue;}
+    const atkSk=sks.filter(k=>['phys','phys2','magic','aoe','aoeM','drain'].includes(k.t));
+    if(atkSk.length&&Math.random()<0.65){useSkillAI(c,atkSk[Math.floor(Math.random()*atkSk.length)]);continue;}
+    if(Math.random()<0.15&&c.tension<3){c.tension++;log(`${c.name} 蓄力！`);continue;}
+    const e=aliveEnemies()[Math.floor(Math.random()*aliveEnemies().length)];
+    const s=stats(c);const mult=TENSION_MULT[c.tension];c.tension=0;
+    hurtEnemy(e,damageCalc(s.atk*(c.buffAtk?1.25:1),e.def,mult),c.name);
+  }
+  renderBattle();if(!checkBattleEnd())return;
+  setTimeout(enemyRound,550);
+}
+function useSkillAI(c,sk){
+  // 重用 useSkill 但不進入玩家流程：暫時攔截 afterPlayer
+  const orig=afterPlayer;
+  useSkillInner(c,sk);
+}
+function useSkillInner(c,sk){
+  // 與 useSkill 相同邏輯的 AI 版（不呼叫 afterPlayer）
+  const e=aliveEnemies()[Math.floor(Math.random()*Math.max(1,aliveEnemies().length))];
+  c.mp-=sk.mp;const s=stats(c);const mult=TENSION_MULT[c.tension];c.tension=0;
+  if(sk.t==='heal'){const t=aliveParty().sort((a,b)=>a.hp/stats(a).maxHp-b.hp/stats(b).maxHp)[0];const v=Math.floor((30+s.atk*sk.p)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);log(`${c.name}的${sk.n}：${t.name} 回復 ${v} HP。`,'heal');}
+  else if(sk.t==='healAll'){aliveParty().forEach(t=>{const v=Math.floor((22+s.atk*sk.p*0.8)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);});log(`${c.name}的${sk.n}：全隊回復！`,'heal');}
+  else if(sk.t==='aoe'||sk.t==='aoeM'){aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(sk.t==='aoe'?s.atk:s.atk+18,x.def*(sk.t==='aoe'?1:0.4),sk.p*mult),`${c.name}的${sk.n}`));}
+  else if(sk.t==='phys2'){hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);if(e.hp>0)hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);}
+  else if(sk.t==='magic'){hurtEnemy(e,damageCalc(s.atk+18,e.def*0.4,sk.p*mult),`${c.name}的${sk.n}`);}
+  else if(sk.t==='drain'){const d=damageCalc(s.atk,e.def,sk.p*mult);hurtEnemy(e,d,`${c.name}的${sk.n}`);c.hp=Math.min(s.maxHp,c.hp+Math.floor(d/2));}
+  else{hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);}
+}
+function enemyRound(){
+  const posMult=[1,0.85,0.7,0.6];
+  for(const e of aliveEnemies()){
+    if(!aliveParty().length)break;
+    if(e.poison>0){e.poison--;const d=Math.floor(e.maxHp*0.06);e.hp-=d;log(`${e.name} 中毒受到 ${d} 傷害。`);if(e.hp<=0){log(`${e.name} 被毒倒了！`,'sys');S.kills++;continue;}}
+    if(e.stun>0){e.stun--;log(`${e.name} 無法行動！`);continue;}
+    let target;
+    const taunter=aliveParty().find(c=>c.taunt>0);
+    if(taunter)target=taunter;
+    else{const weights=S.party.map((c,i)=>c.hp>0?[4,3,2,1][i]:0);let r=Math.random()*weights.reduce((a,b)=>a+b,0);
+      for(let i=0;i<4;i++){r-=weights[i];if(r<=0){target=S.party[i];break;}}target=target||aliveParty()[0];}
+    const idx=S.party.indexOf(target);const s=stats(target);
+    let dmg=damageCalc(e.atk*(e.debuff?0.7:1),s.def*(target.buffDef?1.4:1),1);
+    if(e.arena&&e.skill&&Math.random()<0.4){dmg=Math.floor(dmg*1.6);log(`${e.name} 使出【${e.skill}】！`);}
+    dmg=Math.floor(dmg*posMult[idx]*(target.guard?0.4:1));
+    target.hp-=dmg;log(`${e.name} 攻擊${target.name}，造成 ${dmg} 傷害！`,'hurt');
+    if(target.hp<=0)log(`${target.name} 倒下了！`,'hurt');
+  }
+  S.party.forEach(c=>{c.guard=false;if(c.buffAtk)c.buffAtk--;if(c.buffDef)c.buffDef--;if(c.taunt)c.taunt--;});
+  D.enemies.forEach(e=>{if(e.debuff)e.debuff--;});
+  renderBattle();if(!checkBattleEnd())return;
+  setTimeout(playerTurn,450);
+}
+function checkBattleEnd(){
+  if(!D)return false;
+  if(!aliveParty().length){
+    log('💀 全隊倒下了…被送回城鎮，損失一半金幣。','hurt');
+    S.gold=Math.floor(S.gold/2);if(D.guildBattle&&S.guild)S.guild.losses++;
+    S.party.forEach(c=>{c.hp=Math.max(1,Math.floor(stats(c).maxHp*0.3));c.mp=stats(c).maxMp;});
+    D=null;save();setTimeout(renderTown,800);return false;
+  }
+  if(!aliveEnemies().length){
+    const d=D.dungeon;const isBoss=D.floor>=d.floors;
+    const fatMult=(S.fatigue[d.n]||0)>=3?0.6:1;
+    const exp=Math.floor((30+d.lv*14)*D.floor*(isBoss?2.2:1)*fatMult*(1+S.party.reduce((t,c)=>t+accBonus(c,'exp'),0)));
+    const gold=Math.floor((25+d.lv*11)*D.floor*(isBoss?2.5:1)*(0.85+Math.random()*0.3)*(1+S.party.reduce((t,c)=>t+accBonus(c,'gold'),0)));
+    S.gold+=gold;log(`🎉 勝利！獲得 ${exp} EXP、${gold}G。`,'sys');
+    gainExp(exp);
+    if(isBoss&&!D.arena&&!D.guildBattle&&!D.seal){
+      S.fatigue[d.n]=(S.fatigue[d.n]||0)+1;
+      Object.keys(S.fatigue).forEach(k=>{if(k!==d.n)S.fatigue[k]=Math.max(0,S.fatigue[k]-1);});
+      if(Math.random()<0.75){
+        const day=new Date().getDay();
+        const orb=ORBS.find(o=>o.day===day)||ORBS[Math.floor(Math.random()*6)];
+        S.orbs[orb.id]=(S.orbs[orb.id]||0)+1;
+        log(`🔮 寶箱掉落【${orb.emo} ${orb.n}】！（持有 ${S.orbs[orb.id]}）`,'sys');
+      }
+      if(Math.random()<0.4){
+        const pool=Object.values(JOB_ITEMS).filter(x=>!S.keyItems.includes(x));
+        if(pool.length){const it=pool[Math.floor(Math.random()*pool.length)];S.keyItems.push(it);log(`🗝️ 獲得轉職道具【${it}】！`,'sys');}
+      }
+      if(Math.random()<0.35){
+        const sk=Object.keys(SEEDS)[Math.floor(Math.random()*5)];
+        S.seeds[sk]=(S.seeds[sk]||0)+1;log(`🌱 獲得【${SEEDS[sk].n}】！（Home 使用）`,'sys');
+      }
+    }
+    if((isBoss||D.seal||D.arena||D.guildBattle)&&Math.random()<0.55){
+      const kind=['weapon','armor','acc'][Math.floor(Math.random()*3)];
+      if(kind==='acc'){const a=ACCESSORIES[Math.floor(Math.random()*ACCESSORIES.length)];S.inventory.acc.push(a.id);log(`🎁 掉落飾品【${a.n}】！已放入裝備庫。`,'sys');}
+      else{const tier=Math.min(7,1+Math.floor(Math.random()*Math.min(7,1+Math.floor(S.party[0].lv/9))));
+        S.inventory[kind].push(tier);
+        log(`🎁 掉落${kind==='weapon'?'武器':'防具'}【${kind==='weapon'?WEAPONS[tier][0]:ARMORS[tier][0]}】！已放入裝備庫。`,'sys');}
+    }
+    if(S.guild)S.guild.points+=isBoss?30:10;
+    if(D.seal){S.sealWins=(S.sealWins||0)+1;if(S.guild)S.guild.points+=100;log(`🔮 封印戰勝利！累計 ${S.sealWins} 勝。`,'sys');D=null;save();setTimeout(renderTown,900);}
+    else if(D.guildBattle){S.guild.wins++;S.guild.points+=80;log(`🏰 公會戰勝利！公會點數 +80。`,'sys');D=null;save();setTimeout(renderTown,900);}
+    else if(D.arena){S.arenaWins=(S.arenaWins||0)+1;log(`🏆 競技場勝利！累計 ${S.arenaWins} 勝。`,'sys');D=null;save();setTimeout(renderTown,900);}
+    else if(isBoss){S.quests++;log(`🏆 完成任務：${d.n}！`,'sys');D=null;save();setTimeout(renderTown,900);}
+    else{D.floor++;save();setActions([{label:`⬇️ 前進到第 ${D.floor} 層`,wide:true,fn:()=>nextFloor()},
+      {label:'🏃 回城鎮',wide:true,fn:()=>{D=null;save();renderTown();}}]);}
+    renderBattle();return false;
+  }
+  return true;
+}
+function gainExp(exp){
+  for(const c of S.party){
+    if(c.hp<=0)continue;
+    c.exp+=exp;
+    while(c.lv<99&&c.exp>=c.lv*40){c.exp-=c.lv*40;c.lv++;
+      const spGain=6+Math.floor(Math.random()*5);
+      c.spByJob[c.job]=(c.spByJob[c.job]||0)+spGain;
+      const s=stats(c);c.hp=Math.min(s.maxHp,c.hp+Math.floor(s.maxHp*0.25));c.mp=s.maxMp;
+      log(`⬆️ ${c.name} 升到 Lv${c.lv}！SP +${spGain}（${jobById(c.job).n} SP ${c.spByJob[c.job]}）`,'sys');
+      const j=jobById(c.job);
+      for(const sk of j.skills)if(c.spByJob[c.job]>=sk.sp&&(c.spByJob[c.job]-spGain)<sk.sp)log(`✨ ${c.name} 學會了【${sk.n}】！`,'sys');
+    }
+  }
+}
+// ===== 競技場 =====
+function startArena(){
+  const lv=S.party[0].lv;
+  const pool=JOBS.filter(j=>j.basic||(j.req&&lv>=20));
+  const names=['雷恩','賽拉','巴爾','諾亞','米拉','凱恩','露娜','奧托'];
+  const foes=Array.from({length:4},(_,i)=>{
+    const j=pool[Math.floor(Math.random()*pool.length)];
+    const c=newChar(names[Math.floor(Math.random()*names.length)],j.id);
+    c.lv=Math.max(1,lv+Math.floor(Math.random()*5)-2);
+    c.weapon=Math.min(7,Math.floor(c.lv/8));c.armor=Math.min(7,Math.floor(c.lv/8));
+    c.spByJob[j.id]=Math.min(200,c.lv*6);
+    const st=stats(c);
+    return {name:c.name+'・'+j.n,emo:'⚔️',hp:st.maxHp,maxHp:st.maxHp,atk:st.atk,def:st.def,agi:st.agi,
+      skill:j.skills[Math.min(j.skills.length-1,Math.floor(c.lv/12))].n,poison:0,stun:0,arena:true};
+  });
+  D={dungeon:{n:'競技場',lv:lv,floors:1},floor:1,enemies:foes,arena:true};
+  log('🏟️ 競技場開戰！對手隊伍登場。','sys');
+  renderBattle();playerTurn();
+}
+// ===== 封印戰與公會 =====
+function startSeal(){
+  if(S.party[0].lv<25){log('封印戰需要 Lv25 以上。','hurt');return;}
+  const lv=S.party[0].lv;const scale=1+(lv-20)*0.14;
+  const boss={name:'封印者・'+['破壞','虛無','終焉','混沌'][Math.floor(Math.random()*4)],emo:'👁️',
+    hp:Math.floor(1500*scale),maxHp:Math.floor(1500*scale),atk:Math.floor(52*scale),def:Math.floor(22*scale),agi:16,boss:true,poison:0,stun:0};
+  const adds=Array.from({length:2},()=>({name:'封印守衛',emo:'🛡️',hp:Math.floor(380*scale),maxHp:Math.floor(380*scale),atk:Math.floor(36*scale),def:Math.floor(16*scale),agi:10,poison:0,stun:0}));
+  D={dungeon:{n:'封印戰',lv:lv,floors:1},floor:1,enemies:[boss,...adds],seal:true};
+  log('🔮 封印鬆動了！封印者現身！','sys');renderBattle();playerTurn();
+}
+function showGuild(){
+  if(!S.guild){
+    showSheet(`<h2>公會</h2><p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">創立公會後，任務、競技場、封印戰都會累積公會點數，並可挑戰公會戰。</p>
+    <input id="gname" placeholder="公會名稱" maxlength="10">
+    <button onclick="createGuild()">創立公會（500G）</button><button onclick="hideSheet()">返回</button>`);
+    return;
+  }
+  const g=S.guild;const rank=g.points>=3000?'S':g.points>=1500?'A':g.points>=700?'B':g.points>=300?'C':'D';
+  showSheet(`<h2>🏰 ${g.name}（${rank} 級）</h2>
+  <div class="card" style="margin-bottom:7px">公會點數：${g.points}<br>公會戰：${g.wins} 勝 ${g.losses} 敗<br>
+  <span style="color:#b9c6ff;font-size:12px">成員：${S.party.map(c=>c.name).join('、')}、AI 成員 ×${g.members}</span></div>
+  <button onclick="startGuildBattle()">⚔️ 公會戰（對戰敵對公會）</button>
+  <button onclick="hideSheet()">返回</button>`);
+}
+function createGuild(){
+  if(S.gold<500){log('金幣不足，需要 500G。','hurt');return;}
+  const name=($('gname').value||'').trim()||'冒險者公會';
+  S.gold-=500;S.guild={name,points:0,wins:0,losses:0,members:3};
+  log(`🏰 公會「${name}」成立！`,'sys');save();renderParty();showGuild();
+}
+function startGuildBattle(){
+  hideSheet();const lv=S.party[0].lv;
+  const pool=JOBS.filter(j=>j.basic||lv>=20);
+  const gnames=['黑薔薇','鐵血團','夜梟','蒼藍騎士團','紅蓮會'];
+  const enemyGuild=gnames[Math.floor(Math.random()*gnames.length)];
+  const foes=Array.from({length:4},()=>{
+    const j=pool[Math.floor(Math.random()*pool.length)];
+    const c=newChar('敵方成員',j.id);c.lv=lv+2+Math.floor(Math.random()*4);
+    c.weapon=Math.min(7,Math.floor(c.lv/8)+1);c.armor=Math.min(7,Math.floor(c.lv/8)+1);
+    const st=stats(c);
+    return {name:enemyGuild+'・'+j.n,emo:'🏴',hp:Math.floor(st.maxHp*1.15),maxHp:Math.floor(st.maxHp*1.15),atk:st.atk,def:st.def,agi:st.agi,
+      skill:j.skills[Math.min(4,Math.floor(c.lv/14))].n,poison:0,stun:0,arena:true};
+  });
+  D={dungeon:{n:'公會戰',lv:lv,floors:1},floor:1,enemies:foes,guildBattle:true,enemyGuild};
+  log(`🏰 公會戰開打！對手是「${enemyGuild}」！`,'sys');renderBattle();playerTurn();
+}
+// ===== Home / 祭壇 / 許願泉 / 黑市 / 排名 =====
+function showHome(){
+  const orbTxt=ORBS.map(o=>`${o.emo}${o.n}×${S.orbs[o.id]||0}`).join('　');
+  const seedBtns=Object.keys(SEEDS).map(k=>`<button ${(S.seeds[k]||0)>0?'':'disabled'} onclick="useSeed('${k}')">🌱 ${SEEDS[k].n}（${SEEDS[k].desc}）持有 ${S.seeds[k]||0}<small>對自己使用，永久提升</small></button>`).join('');
+  showSheet(`<h2>🏠 Home 據點</h2>
+  <div class="card" style="margin-bottom:7px">🔮 六寶玉：${orbTxt}<br>
+  <span style="color:#b9c6ff;font-size:12px">寶玉由任務寶箱掉落，顏色依星期決定（週一銀、週二紅、週三藍、週四綠、週五黃、週六紫）。集齊六色可在復活祭壇奉獻，喚醒鳳凰。</span></div>
+  <button onclick="offerOrbs()">🕊️ 復活祭壇：奉獻六寶玉</button>
+  <button onclick="showFountain()">⛲ 許願泉（SP 換能力）</button>
+  <button onclick="showBlackMarket()">🌑 黑市（價格浮動）</button>
+  <button ${S.party[0].jobChanges>=3?'':'disabled'} onclick="showSecretShop()">🔐 秘密商店（轉職 3 次解鎖）</button>
+  <button onclick="alchemy()">⚗️ 鍊金：藥草×2 → 魔力水</button>
+  <p style="color:#ffd76a;font-size:13px;margin:8px 0 5px">能力種子</p>${seedBtns}
+  <button onclick="hideSheet()">返回</button>`);
+}
+function useSeed(k){
+  if((S.seeds[k]||0)<=0)return;S.seeds[k]--;
+  const p=S.party[0];p.base[SEEDS[k].stat]+=SEEDS[k].v;
+  log(`🌱 使用${SEEDS[k].n}，${SEEDS[k].desc}！`,'sys');fullHeal(p);save();renderParty();showHome();
+}
+function alchemy(){
+  if(S.items.herb<2){log('藥草不足（需要 2 個）。','hurt');return;}
+  S.items.herb-=2;S.items.ether++;log('⚗️ 鍊金成功：獲得魔力水！','sys');save();showHome();
+}
+function offerOrbs(){
+  if(!ORBS.every(o=>(S.orbs[o.id]||0)>=1)){log('六寶玉尚未集齊。','hurt');return;}
+  ORBS.forEach(o=>S.orbs[o.id]--);
+  if(!S.phoenix){
+    S.phoenix=true;
+    log('🕊️ 鳳凰復活了！牠給了你前往【鳳凰神殿】的鑰匙！','sys');
+  }else{
+    const g=3000;S.gold+=g;log(`🕊️ 鳳凰賜福，獲得 ${g}G！`,'sys');
+  }
+  save();renderParty();showHome();
+}
+function showFountain(){
+  const p=S.party[0];const sp=p.spByJob[p.job]||0;
+  const btn=(stat,label,rate)=>`<button ${sp>=10?'':'disabled'} onclick="fountain('${stat}',${rate})">${label}<small>消耗 10 SP → +${rate*10}</small></button>`;
+  showSheet(`<h2>⛲ 許願泉</h2>
+  <p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">用目前職業（${jobById(p.job).n}）的 SP 換永久能力。SP 降到技能門檻以下時，該技能暫時無法使用。目前 SP：${sp}</p>
+  ${btn('hp','HP',2)}${btn('mp','MP',2)}${btn('atk','攻擊',1)}${btn('def','防禦',1)}${btn('agi','速度',1)}
+  <button onclick="showHome()">返回</button>`,()=>showHome());
+}
+function fountain(stat,rate){
+  const p=S.party[0];if((p.spByJob[p.job]||0)<10)return;
+  p.spByJob[p.job]-=10;p.base[stat]+=rate*10;
+  log(`⛲ 許願泉：${stat.toUpperCase()} 永久 +${rate*10}（SP 剩 ${p.spByJob[p.job]}）`,'sys');
+  save();renderParty();showFountain();
+}
+let blackMarketStock=null;
+function showBlackMarket(){
+  if(!blackMarketStock||Math.random()<0.3){
+    blackMarketStock=ACCESSORIES.map(a=>({id:a.id,price:Math.floor(a.price*(0.6+Math.random()*0.9))}));
+  }
+  showSheet('<h2>🌑 黑市</h2><p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">價格每次來都不同，買到賺到。</p>'+
+    blackMarketStock.map((s,i)=>{const a=accById(s.id);
+      return `<button ${S.gold>=s.price?'':'disabled'} onclick="buyBlack(${i})">💍 ${a.n}（${a.desc}）<small>${s.price}G（原價 ${a.price}G）</small></button>`;}).join('')+
+    '<button onclick="showHome()">返回</button>',()=>showHome());
+}
+function buyBlack(i){const s=blackMarketStock[i];if(S.gold<s.price)return;S.gold-=s.price;S.inventory.acc.push(s.id);log(`${accById(s.id).n} 已放入裝備庫。`,'sys');save();renderParty();showBlackMarket();}
+function showSecretShop(){
+  showSheet('<h2>🔐 秘密商店</h2>'+
+    Object.keys(SEEDS).map(k=>`<button ${S.gold>=SEEDS[k].price?'':'disabled'} onclick="buySeed('${k}')">🌱 ${SEEDS[k].n}（${SEEDS[k].desc}）<small>${SEEDS[k].price}G</small></button>`).join('')+
+    `<button ${S.gold>=3000?'':'disabled'} onclick="buyKeyItem()">🗝️ 隨機轉職道具<small>3000G</small></button>`+
+    '<button onclick="showHome()">返回</button>',()=>showHome());
+}
+function buySeed(k){if(S.gold<SEEDS[k].price)return;S.gold-=SEEDS[k].price;S.seeds[k]=(S.seeds[k]||0)+1;log(`買了${SEEDS[k].n}。`,'sys');save();renderParty();showSecretShop();}
+function buyKeyItem(){
+  if(S.gold<3000)return;
+  const pool=Object.values(JOB_ITEMS).filter(x=>!S.keyItems.includes(x));
+  if(!pool.length){log('轉職道具已全收集。','dim');return;}
+  S.gold-=3000;const it=pool[Math.floor(Math.random()*pool.length)];S.keyItems.push(it);
+  log(`🗝️ 獲得轉職道具【${it}】！`,'sys');save();renderParty();showSecretShop();
+}
+function showRanking(){
+  const p=S.party[0];
+  const dexCount=Object.keys(S.dex).length;
+  showSheet(`<h2>🏆 本地排名榜</h2><div class="card">
+  等級：Lv${p.lv}（${jobById(p.job).n}）<br>
+  轉職次數：${p.jobChanges}　精通職業：${p.mastered.length}<br>
+  金幣：${S.gold}G<br>
+  擊敗怪物：${S.kills}　圖鑑登錄：${dexCount} 種<br>
+  任務完成：${S.quests}　競技場：${S.arenaWins||0} 勝<br>
+  封印戰：${S.sealWins||0} 勝　公會：${S.guild?S.guild.name+'（'+S.guild.points+' 點）':'未創立'}<br>
+  六寶玉：${ORBS.map(o=>o.emo+(S.orbs[o.id]||0)).join(' ')}${S.phoenix?'　🕊️ 鳳凰已喚醒':''}
+  </div><button onclick="hideSheet()">返回</button>`);
+}
+// ===== 開局 =====
+function showCreate(){
+  const basics=JOBS.filter(j=>j.basic);
+  showSheet(`<h2>創建角色</h2><input id="cname" placeholder="你的名字" maxlength="8">
+  <p style="font-size:13px;color:#b9c6ff;margin-bottom:8px">選擇初始職業（Lv20 後可轉職）：</p>`+
+  basics.map(j=>`<button onclick="createChar('${j.id}')">${j.n}（${j.type}）<small>技能：${j.skills.map(s=>s.n).join('、')}</small></button>`).join(''));
+}
+function createChar(jobId){
+  const name=($('cname').value||'').trim()||'冒險者';
+  hideSheet();newGame(name,jobId);
+}
+if(load()&&S.party){
+  if(!S.inventory)S.inventory={weapon:[],armor:[],acc:[]};
+  S.orbs=S.orbs||{};S.keyItems=S.keyItems||[];S.seeds=S.seeds||{};S.dex=S.dex||{};S.fatigue=S.fatigue||{};
+  if(S.autoBattle===undefined)S.autoBattle=false;if(S.phoenix===undefined)S.phoenix=false;
+  S.party.forEach(c=>{if(c.acc===undefined)c.acc=null;});
+  log('歡迎回來，冒險者。','sys');renderTown();
+}
+else showCreate();
+window.__game={get S(){return S},JOBS,stats,skillsOf,newGame,startDungeon};
+</script>
+</body>
+</html>
