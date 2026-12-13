@@ -6,8 +6,9 @@
 <title>六寶玉與封印者</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   body{background:#0b1026;color:#e8ecff;font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;display:flex;justify-content:center}
-  #app{width:100%;max-width:480px;height:100dvh;display:flex;flex-direction:column;background:linear-gradient(180deg,#141b3d,#0b1026);padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+  #app{width:100%;max-width:480px;height:100svh;height:var(--app-h,100svh);display:flex;flex-direction:column;background:linear-gradient(180deg,#141b3d,#0b1026);padding:max(env(safe-area-inset-top),6px) 10px max(env(safe-area-inset-bottom),6px)}
   header{padding:10px 2px 6px;display:flex;justify-content:space-between;align-items:center}
   h1{font-size:18px;letter-spacing:2px;color:#ffd76a}
   .gold{color:#ffd76a;font-weight:700;font-size:14px}
@@ -21,23 +22,33 @@
   .bar.mp i{background:#60a5fa}
   #log{flex:1;min-height:130px;overflow-y:auto;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:9px;margin:8px 0;font-size:14px;line-height:1.55}
   #log .sys{color:#ffd76a}#log .hurt{color:#fca5a5}#log .heal{color:#86efac}#log .dim{color:#93a3d8}
-  #actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding-bottom:10px;max-height:40dvh;overflow-y:auto;align-content:start}
+  #actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding-bottom:10px;max-height:40svh;overflow-y:auto;align-content:start}
   button{min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#1d2757;color:#fff;font-size:15px;font-weight:700;cursor:pointer;padding:6px}
   button:active{background:#2c3a7d}
   button:disabled{opacity:.35}
   button.wide{grid-column:span 2}
   button small{display:block;font-size:11px;color:#b9c6ff;font-weight:400}
-  #enemies{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-  .enemy{background:rgba(255,80,80,.12);border:1px solid rgba(255,120,120,.4);border-radius:10px;padding:6px 9px;font-size:13px;text-align:center;min-width:70px}
+  #enemies{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+  .enemy{background:rgba(255,80,80,.12);border:1px solid rgba(255,120,120,.4);border-radius:10px;padding:6px 2px;font-size:12px;text-align:center;min-width:0;overflow:hidden}
   .enemy .emo{font-size:26px}
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:10;padding:14px}
   .modal.show{display:flex}
+  .tabs{display:flex;gap:6px;margin-bottom:9px}
+  .tabs button{flex:1;text-align:center;margin-bottom:0}
+  .tabs button.on{background:#3a4a9d;border-color:#ffd76a;color:#ffd76a}
   .sheet-close{position:sticky;top:0;float:right;width:auto;min-height:36px;padding:6px 14px;font-size:13px;margin:0 0 8px 8px;border-radius:999px;background:#22306e;z-index:6}
-  .sheet{background:#161e45;border:1px solid rgba(255,255,255,.3);border-radius:14px;width:100%;max-width:440px;max-height:86dvh;overflow-y:auto;padding:14px}
+  .sheet{background:#161e45;border:1px solid rgba(255,255,255,.3);border-radius:14px;width:100%;max-width:440px;max-height:86svh;overflow-y:auto;padding:14px}
   .sheet h2{color:#ffd76a;font-size:17px;margin-bottom:10px;letter-spacing:1px}
   .sheet button{width:100%;margin-bottom:7px;text-align:left}
   input{width:100%;min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#0b1026;color:#fff;font-size:16px;padding:8px 10px;margin-bottom:9px}
 </style>
+<script>
+  function fitViewport(){var h=window.visualViewport?window.visualViewport.height:window.innerHeight;document.documentElement.style.setProperty('--app-h',h+'px');}
+  window.addEventListener('resize',fitViewport);
+  window.addEventListener('orientationchange',function(){setTimeout(fitViewport,60);});
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',fitViewport);window.visualViewport.addEventListener('scroll',fitViewport);}
+  fitViewport();
+</script>
 </head>
 <body>
 <div id="app">
@@ -206,14 +217,22 @@ function setActions(list){
   for(const a of list){const b=document.createElement('button');if(a.wide)b.className='wide';
     b.innerHTML=a.label+(a.sub?`<small>${a.sub}</small>`:'');b.disabled=!!a.disabled;b.onclick=a.fn;$('actions').appendChild(b);}
 }
-let sheetBack=null;
+let sheetBack=null;let keepSheetScroll=false;
 function showSheet(html,backFn){
   sheetBack=backFn||null;
   const sh=$('sheet');
   const canBack=!!(typeof S!=='undefined'&&S&&S.party);
   sh.innerHTML=(canBack?'<button class="sheet-close" onclick="sheetBackPressed()">← 返回</button>':'')+html;
-  sh.scrollTop=0;$('modal').classList.add('show');
+  if(!keepSheetScroll)sh.scrollTop=0;keepSheetScroll=false;$('modal').classList.add('show');
 }
+let pendingConfirm=null;
+function askConfirm(title,desc,fn,backFn){
+  pendingConfirm=fn;
+  showSheet(`<h2>${title}</h2><p style="font-size:14px;margin-bottom:12px">${desc}</p>
+  <button onclick="doConfirm()">✅ 確認</button><button onclick="cancelConfirm()">取消</button>`,backFn);
+}
+function doConfirm(){const f=pendingConfirm;pendingConfirm=null;keepSheetScroll=true;if(f)f();}
+function cancelConfirm(){pendingConfirm=null;sheetBackPressed();}
 function sheetBackPressed(){if(sheetBack){const f=sheetBack;sheetBack=null;f();}else hideSheet();}
 function hideSheet(){$('modal').classList.remove('show');}
 // ===== 城鎮 =====
@@ -223,7 +242,7 @@ function renderTown(){
     {label:'⚔️ 任務地城',fn:showDungeons},{label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},
     {label:'🛒 商店',fn:showShop},{label:'🏨 旅店',sub:'50G 全回復',fn:inn},
     {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'Lv25 挑戰封印者',fn:startSeal},{label:'🏰 公會',fn:showGuild},{label:'🏠 Home 據點',fn:showHome},{label:'📋 角色狀態',fn:showStatus},
-    {label:'🏆 排名榜',fn:showRanking},{label:'💾 存檔碼',fn:showSaveCode},
+    {label:'🏆 排名榜',fn:showRanking},{label:'📖 怪物圖鑑',fn:showDex},{label:'💾 存檔碼',fn:showSaveCode},
     {label:(S.autoBattle?'🤖 自動戰鬥：開':'🤖 自動戰鬥：關'),wide:true,fn:()=>{S.autoBattle=!S.autoBattle;log('自動戰鬥 '+(S.autoBattle?'開啟':'關閉')+'。','sys');save();renderTown();}},
   ]);
 }
@@ -259,33 +278,111 @@ function changeJob(jobId){
   log(`✨ ${p.name} 從${old.n}轉職為${jobById(jobId).n}！（第 ${p.jobChanges} 次轉職）`,'sys');
   fullHeal(p);hideSheet();save();renderTown();
 }
+let shopMsg='';let shopTab='buy';
 function showShop(){
   const p=S.party[0];const unlock=Math.min(7,1+Math.floor(p.jobChanges/2)+Math.floor(p.lv/10));
-  let h='<h2>商店</h2>';
-  WEAPONS.forEach((w,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=w[2]?'':'disabled'} onclick="buyEquip('weapon',${i})">⚔️ ${w[0]}（攻+${w[1]}）<small>${w[2]}G・買入裝備庫</small></button>`;});
-  ARMORS.forEach((a,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=a[2]?'':'disabled'} onclick="buyEquip('armor',${i})">🛡️ ${a[0]}（防+${a[1]}）<small>${a[2]}G・買入裝備庫</small></button>`;});
-  ACCESSORIES.forEach(a=>{h+=`<button ${S.gold>=a.price?'':'disabled'} onclick="buyAcc('${a.id}')">💍 ${a.n}（${a.desc}）<small>${a.price}G・買入裝備庫</small></button>`;});
-  for(const k in ITEMS){const it=ITEMS[k];h+=`<button ${S.gold>=it.price?'':'disabled'} onclick="buyItem('${k}')">${it.n}（持有 ${S.items[k]}）<small>${it.desc}・${it.price}G</small></button>`;}
+  let h=`<h2>商店</h2><div class="card" style="margin-bottom:7px">💰 持有金幣：<b style="color:#ffd76a">${S.gold}G</b>${shopMsg?`<br><span style="color:#8affc1">${shopMsg}</span>`:''}</div>
+  <div class="tabs"><button class="${shopTab==='buy'?'on':''}" onclick="shopTab='buy';showShop()">🛒 購買</button><button class="${shopTab==='sell'?'on':''}" onclick="shopTab='sell';showShop()">💸 賣出</button></div>`;
+  if(shopTab==='buy'){
+  WEAPONS.forEach((w,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=w[2]?'':'disabled'} onclick="askBuyEquip('weapon',${i})">⚔️ ${w[0]}（攻+${w[1]}）<small>${w[2]}G・買入裝備庫</small></button>`;});
+  ARMORS.forEach((a,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=a[2]?'':'disabled'} onclick="askBuyEquip('armor',${i})">🛡️ ${a[0]}（防+${a[1]}）<small>${a[2]}G・買入裝備庫</small></button>`;});
+  ACCESSORIES.forEach(a=>{h+=`<button ${S.gold>=a.price?'':'disabled'} onclick="askBuyAcc('${a.id}')">💍 ${a.n}（${a.desc}）<small>${a.price}G・買入裝備庫</small></button>`;});
+  for(const k in ITEMS){const it=ITEMS[k];h+=`<button ${S.gold>=it.price?'':'disabled'} onclick="askBuyItem('${k}')">${it.n}（持有 ${S.items[k]}）<small>${it.desc}・${it.price}G</small></button>`;}
+  }
+  if(shopTab==='sell'){
+  h+='<p style="color:#ffd76a;font-size:13px;margin:10px 0 5px">💸 賣出（半價）</p>';
+  S.inventory.weapon.forEach((i,ii)=>{h+=`<button onclick="askSell('weapon',${ii})">賣出 ⚔️ ${WEAPONS[i][0]}<small>${Math.floor(WEAPONS[i][2]/2)}G</small></button>`;});
+  S.inventory.armor.forEach((i,ii)=>{h+=`<button onclick="askSell('armor',${ii})">賣出 🛡️ ${ARMORS[i][0]}<small>${Math.floor(ARMORS[i][2]/2)}G</small></button>`;});
+  S.inventory.acc.forEach((id,ii)=>{const a=accById(id);h+=`<button onclick="askSell('acc',${ii})">賣出 💍 ${a.n}<small>${Math.floor(a.price/2)}G</small></button>`;});
+  for(const k in ITEMS){if(S.items[k]>0)h+=`<button onclick="askSellItem('${k}')">賣出 ${ITEMS[k].n}（持有 ${S.items[k]}）<small>${Math.floor(ITEMS[k].price/2)}G</small></button>`;}
+  }
   h+='<button onclick="hideSheet()">返回</button>';showSheet(h);
 }
-function buyEquip(kind,i){const item=kind==='weapon'?WEAPONS[i]:ARMORS[i];if(S.gold<item[2])return;S.gold-=item[2];S.inventory[kind].push(i);log(`${item[0]} 已放入裝備庫（角色狀態可穿戴）。`,'sys');save();renderParty();showShop();}
-function buyAcc(id){const a=accById(id);if(S.gold<a.price)return;S.gold-=a.price;S.inventory.acc.push(id);log(`${a.n} 已放入裝備庫。`,'sys');save();renderParty();showShop();}
-function buyItem(k){const it=ITEMS[k];if(S.gold<it.price)return;S.gold-=it.price;S.items[k]++;log(`買了${it.n}。`);save();renderParty();showShop();}
+function askSell(kind,ii){
+  const item=S.inventory[kind][ii];
+  const name=kind==='acc'?accById(item).n:(kind==='weapon'?WEAPONS[item][0]:ARMORS[item][0]);
+  const price=Math.floor((kind==='acc'?accById(item).price:(kind==='weapon'?WEAPONS[item][2]:ARMORS[item][2]))/2);
+  askConfirm('確認賣出',`賣出【${name}】，獲得 ${price}G？`,()=>{
+    S.inventory[kind].splice(ii,1);S.gold+=price;shopMsg=`💸 賣出【${name}】，獲得 ${price}G。`;log(shopMsg,'sys');save();renderParty();showShop();
+  },()=>showShop());
+}
+function askSellItem(k){
+  const price=Math.floor(ITEMS[k].price/2);
+  askConfirm('確認賣出',`賣出【${ITEMS[k].n}】×1，獲得 ${price}G？`,()=>{
+    S.items[k]--;S.gold+=price;shopMsg=`💸 賣出【${ITEMS[k].n}】，獲得 ${price}G。`;log(shopMsg,'sys');save();renderParty();showShop();
+  },()=>showShop());
+}
+function askBuyEquip(kind,i){const item=kind==='weapon'?WEAPONS[i]:ARMORS[i];
+  askConfirm('確認購買',`購買【${item[0]}】，花費 ${item[2]}G？<br>持有金幣：${S.gold}G`,()=>buyEquip(kind,i),()=>showShop());}
+function askBuyAcc(id){const a=accById(id);
+  askConfirm('確認購買',`購買【${a.n}】（${a.desc}），花費 ${a.price}G？<br>持有金幣：${S.gold}G`,()=>buyAcc(id),()=>showShop());}
+function askBuyItem(k){const it=ITEMS[k];
+  askConfirm('確認購買',`購買【${it.n}】，花費 ${it.price}G？<br>持有金幣：${S.gold}G`,()=>buyItem(k),()=>showShop());}
+function buyEquip(kind,i){const item=kind==='weapon'?WEAPONS[i]:ARMORS[i];if(S.gold<item[2])return;S.gold-=item[2];S.inventory[kind].push(i);shopMsg=`✅ 買了【${item[0]}】，花費 ${item[2]}G，已放入裝備庫。`;log(shopMsg,'sys');save();renderParty();showShop();}
+function buyAcc(id){const a=accById(id);if(S.gold<a.price)return;S.gold-=a.price;S.inventory.acc.push(id);shopMsg=`✅ 買了【${a.n}】，花費 ${a.price}G，已放入裝備庫。`;log(shopMsg,'sys');save();renderParty();showShop();}
+function buyItem(k){const it=ITEMS[k];if(S.gold<it.price)return;S.gold-=it.price;S.items[k]++;shopMsg=`✅ 買了【${it.n}】，花費 ${it.price}G（持有 ${S.items[k]}）。`;log(shopMsg,'sys');save();renderParty();showShop();}
 function showStatus(){
   const rows=S.party.map((c,ci)=>{const s=stats(c);const j=jobById(c.job);
     return `<div class="card" style="margin-bottom:7px"><span class="nm">${c.name}</span> <span class="job">${j.n}${c.prevJob?'／'+jobById(c.prevJob).n:''} Lv${c.lv}</span><br>
     HP ${c.hp}/${s.maxHp} MP ${c.mp}/${s.maxMp} 攻 ${s.atk} 防 ${s.def} 速 ${s.agi}<br>
     <span style="color:#ffd76a;font-size:12px">⚔️ ${c.weapon>=0?WEAPONS[c.weapon][0]+'（攻+'+WEAPONS[c.weapon][1]+'）':'無武器'}　🛡️ ${c.armor>=0?ARMORS[c.armor][0]+'（防+'+ARMORS[c.armor][1]+'）':'無防具'}　💍 ${c.acc?accById(c.acc).n+'（'+accById(c.acc).desc+'）':'無飾品'}</span><br>
     <span style="color:#b9c6ff;font-size:12px">技能：${skillsOf(c).map(k=>k.n).join('、')||'無'}</span>
-    <button onclick="showEquip(${ci})" style="margin-top:6px;min-height:40px">🎽 裝備管理</button></div>`;}).join('');
+    <button onclick="showEquip(${ci})" style="margin-top:6px;min-height:40px">🎽 裝備管理</button><button onclick="showRename(${ci})" style="min-height:40px">✏️ 重新命名</button></div>`;}).join('');
   showSheet(`<h2>角色狀態（擊敗 ${S.kills} 隻・任務 ${S.quests} 次・競技場 ${S.arenaWins||0} 勝・封印戰 ${S.sealWins||0} 勝）</h2>${rows}<div class="card" style="margin-bottom:7px">🎒 道具：${Object.keys(ITEMS).map(k=>ITEMS[k].n+' ×'+S.items[k]).join('　')}</div><button onclick="hideSheet()">返回</button>`);
+}
+function showRename(ci){
+  const c=S.party[ci];
+  showSheet(`<h2>✏️ 重新命名</h2><p style="font-size:13px;color:#b9c6ff;margin-bottom:8px">目前名字：${c.name}</p>
+  <input id="newname" maxlength="8" value="${c.name}">
+  <button onclick="doRename(${ci})">確認改名</button><button onclick="showStatus()">取消</button>`,()=>showStatus());
+}
+function doRename(ci){
+  const v=($('newname').value||'').trim();if(!v)return;
+  log(`${S.party[ci].name} 改名為 ${v}。`,'sys');S.party[ci].name=v;
+  save();renderParty();showStatus();
+}
+function copySaveCode(){
+  const el=$('savecode');el.select();
+  const done=()=>log('📋 存檔碼已複製到剪貼簿。','sys');
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(done).catch(()=>{document.execCommand('copy');done();});
+  else{document.execCommand('copy');done();}
+}
+function pasteImport(){
+  if(navigator.clipboard&&navigator.clipboard.readText){
+    navigator.clipboard.readText().then(t=>{$('importcode').value=t;log('已貼上剪貼簿內容，確認後按讀取。','sys');})
+    .catch(()=>log('無法自動讀取剪貼簿，請手動長按貼上。','hurt'));
+  }else log('請手動長按欄位貼上。','dim');
 }
 function showSaveCode(){
   const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
-  showSheet(`<h2>存檔碼</h2><p style="font-size:13px;color:#b9c6ff;margin-bottom:8px">複製保存，或貼上舊存檔碼讀取。</p>
-  <input id="savecode" value="${code}"><button onclick="importCode()">讀取存檔碼</button><button onclick="hideSheet()">返回</button>`);
+  showSheet(`<h2>存檔碼</h2>
+  <p style="font-size:13px;color:#ffd76a;margin-bottom:6px">目前的存檔碼</p>
+  <input id="savecode" value="${code}" readonly>
+  <button onclick="copySaveCode()">📋 複製存檔碼</button>
+  <p style="font-size:13px;color:#ffd76a;margin:12px 0 6px">讀取存檔碼</p>
+  <input id="importcode" value="" placeholder="在此貼上存檔碼">
+  <button onclick="pasteImport()">📥 貼上剪貼簿內容</button>
+  <button onclick="importCode()">讀取存檔碼</button>
+  <button onclick="hideSheet()">返回</button>`);
 }
-function importCode(){try{S=JSON.parse(decodeURIComponent(escape(atob($('savecode').value.trim()))));hideSheet();log('存檔讀取完成。','sys');save();renderTown();}catch(e){log('存檔碼無效。','hurt');}}
+function migrateSave(obj){
+  if(!obj||!Array.isArray(obj.party)||!obj.party.length)return null;
+  obj.inventory=obj.inventory||{weapon:[],armor:[],acc:[]};
+  obj.inventory.weapon=obj.inventory.weapon||[];obj.inventory.armor=obj.inventory.armor||[];obj.inventory.acc=obj.inventory.acc||[];
+  obj.orbs=obj.orbs||{};obj.dexFriend=obj.dexFriend||{};if(obj.summon===undefined)obj.summon=null;obj.keyItems=obj.keyItems||[];obj.seeds=obj.seeds||{};obj.dex=obj.dex||{};obj.fatigue=obj.fatigue||{};
+  obj.items=obj.items||{herb:0,ether:0,feather:0};
+  if(obj.autoBattle===undefined)obj.autoBattle=false;
+  if(obj.phoenix===undefined)obj.phoenix=false;
+  obj.party.forEach(c=>{if(c.acc===undefined)c.acc=null;});
+  return obj;
+}
+function importCode(){
+  try{
+    const obj=migrateSave(JSON.parse(decodeURIComponent(escape(atob($('importcode').value.trim())))));
+    if(!obj){log('存檔碼無效（缺少角色資料），目前進度未被覆蓋。','hurt');return;}
+    S=obj;hideSheet();log('存檔讀取完成。','sys');save();renderTown();
+  }catch(e){log('存檔碼無效。','hurt');}
+}
 // ===== 裝備管理 =====
 let equipMemberIdx=0;
 function showEquip(idx){
@@ -330,7 +427,7 @@ let D=null; // {dungeon,floor,enemies,turnQueue}
 function startDungeon(i){
   hideSheet();const d=DUNGEONS[i];
   // 隊友等級同步玩家（±2）
-  S.party.slice(1).forEach(c=>{c.lv=Math.max(1,S.party[0].lv+Math.floor(Math.random()*3)-1);c.weapon=Math.max(c.weapon,Math.min(7,Math.floor(c.lv/8)));c.armor=Math.max(c.armor,Math.min(7,Math.floor(c.lv/8)));const s=stats(c);c.hp=Math.min(c.hp<=0?s.maxHp:c.hp,s.maxHp);c.mp=s.maxMp;});
+  S.party.slice(1).forEach(c=>{c.lv=Math.max(1,S.party[0].lv+Math.floor(Math.random()*3)-1);const s=stats(c);c.hp=Math.min(c.hp<=0?s.maxHp:c.hp,s.maxHp);c.mp=s.maxMp;});
   D={dungeon:d,floor:1,enemies:[]};
   log(`⚔️ 進入${d.n}！`,'sys');nextFloor();
 }
@@ -360,6 +457,16 @@ function playerTurn(){
   if(p.hp<=0){log('你倒下了，隊友繼續戰鬥…','dim');setTimeout(aiRound,600);return;}
   if(p.stun>0){p.stun--;log(`${p.name} 無法行動！`,'hurt');setTimeout(aiRound,600);return;}
   renderBattle();
+  if(S.summon&&aliveEnemies().length&&Math.random()<0.22){
+    const e=aliveEnemies()[Math.floor(Math.random()*aliveEnemies().length)];
+    const r=Math.random();
+    if(r<0.5){const d=20+Math.floor(S.party[0].lv*1.5);hurtEnemy(e,d,`召喚獸${S.summon}`);renderBattle();
+      if(!aliveEnemies().length){checkBattleEnd();return;}}
+    else if(r<0.8){const t=aliveParty().sort((a,b)=>a.hp/stats(a).maxHp-b.hp/stats(b).maxHp)[0];
+      const v=30+S.party[0].lv*2;t.hp=Math.min(stats(t).maxHp,t.hp+v);
+      log(`💗 召喚獸${S.summon} 幫 ${t.name} 回復 ${v} HP！`,'heal');renderParty();}
+    else log(`💗 召喚獸${S.summon} 跑出來耍寶，敵人愣了一下！`,'dim');
+  }
   if(S.autoBattle){
     setActions([{label:'🤖 自動戰鬥中…（點此關閉）',wide:true,fn:()=>{S.autoBattle=false;save();playerTurn();}}]);
     setTimeout(()=>{
@@ -421,12 +528,13 @@ function hurtEnemy(e,dmg,src,cls){
   if(e.hp<=0){log(`${e.name} 被打倒了！`,'sys');S.kills++;
     if(!S.dex[e.name]){S.dex[e.name]=1;log(`📖 圖鑑登錄：${e.emo} ${e.name}`,'sys');}
     else S.dex[e.name]++;
-    if(Math.random()<0.08)log(`💗 ${e.name} 跟你交了朋友！（圖鑑收藏）`,'heal');
+    S.dexFriend=S.dexFriend||{};
+    if(!S.dexFriend[e.name]&&Math.random()<0.08){S.dexFriend[e.name]=true;log(`💗 ${e.name} 跟你交了朋友！可在圖鑑設為召喚獸。`,'heal');}
   }
 }
 function doAttack(c,e){
   const s=stats(c);const mult=TENSION_MULT[c.tension];c.tension=0;
-  const _d=damageCalc(s.atk,e.def,mult);hurtEnemy(e,_d,c.name);
+  const _d=damageCalc(s.atk,e.def,mult);hurtEnemy(e,_d,c.name,skillClass(c,null));
   const _ls=accBonus(c,'lifesteal');if(_ls>0&&c.hp>0)c.hp=Math.min(s.maxHp,c.hp+Math.floor(_d*_ls));
   afterPlayer();
 }
@@ -437,14 +545,14 @@ function useSkill(c,sk){
     c.mp-=sk.mp;const s=stats(c);const mult=TENSION_MULT[c.tension];
     const consume=()=>{if(!['guard','buffAtk','buffDef','tension'].includes(sk.t))c.tension=0;};
     switch(sk.t){
-      case 'phys':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);break;
-      case 'phys2':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);if(e.hp>0)hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);break;
-      case 'magic':hurtEnemy(e,damageCalc(s.atk+18,e.def*0.4,sk.p*mult),`${c.name}的${sk.n}`);break;
-      case 'aoe':aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk,x.def,sk.p*mult),`${c.name}的${sk.n}`));break;
-      case 'aoeM':aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+18,x.def*0.4,sk.p*mult),`${c.name}的${sk.n}`));break;
-      case 'drain':{const d=damageCalc(s.atk,e.def,sk.p*mult);hurtEnemy(e,d,`${c.name}的${sk.n}`);c.hp=Math.min(s.maxHp,c.hp+Math.floor(d/2));log(`${c.name} 吸收了 ${Math.floor(d/2)} HP。`,'heal');break;}
-      case 'poison':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);if(e.hp>0){e.poison=3;log(`${e.name} 中毒了！`);}break;
-      case 'poisonAoe':aliveEnemies().slice().forEach(x=>{hurtEnemy(x,damageCalc(s.atk+10,x.def*0.5,sk.p*mult),`${c.name}的${sk.n}`);if(x.hp>0)x.poison=3;});break;
+      case 'phys':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);break;
+      case 'phys2':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);if(e.hp>0)hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);break;
+      case 'magic':hurtEnemy(e,damageCalc(s.atk+18,e.def*0.4,sk.p*mult),`${c.name}的${sk.n}`,_cls);break;
+      case 'aoe':aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk,x.def,sk.p*mult),`${c.name}的${sk.n}`,_cls));break;
+      case 'aoeM':aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+18,x.def*0.4,sk.p*mult),`${c.name}的${sk.n}`,_cls));break;
+      case 'drain':{const d=damageCalc(s.atk,e.def,sk.p*mult);hurtEnemy(e,d,`${c.name}的${sk.n}`,_cls);c.hp=Math.min(s.maxHp,c.hp+Math.floor(d/2));log(`${c.name} 吸收了 ${Math.floor(d/2)} HP。`,'heal');break;}
+      case 'poison':hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);if(e.hp>0){e.poison=3;log(`${e.name} 中毒了！`);}break;
+      case 'poisonAoe':aliveEnemies().slice().forEach(x=>{hurtEnemy(x,damageCalc(s.atk+10,x.def*0.5,sk.p*mult),`${c.name}的${sk.n}`,_cls);if(x.hp>0)x.poison=3;});break;
       case 'heal':{const t=aliveParty().sort((a,b)=>a.hp/stats(a).maxHp-b.hp/stats(b).maxHp)[0];const v=Math.floor((30+s.atk*sk.p)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);log(`${c.name}的${sk.n}：${t.name} 回復 ${v} HP。`,'heal');break;}
       case 'healAll':aliveParty().forEach(t=>{const v=Math.floor((22+s.atk*sk.p*0.8)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);});log(`${c.name}的${sk.n}：全隊回復！`,'heal');break;
       case 'revive':{const t=S.party.find(x=>x.hp<=0);if(t){t.hp=Math.floor(stats(t).maxHp/2);log(`${t.name} 復活了！`,'heal');}else log('沒有倒下的隊友。','dim');break;}
@@ -456,16 +564,16 @@ function useSkill(c,sk){
       case 'tension':c.tension=Math.min(4,c.tension+2);log(`${c.name}的${sk.n}：張力 ${c.tension} 段！`);break;
       case 'debuff':aliveEnemies().forEach(x=>x.debuff=3);log(`${c.name}的${sk.n}：敵人弱化！`);break;
       case 'stun':aliveEnemies().forEach(x=>{if(Math.random()<0.55)x.stun=1;});log(`${c.name}的${sk.n}！`);break;
-      case 'gold':{const cost=Math.min(S.gold,50);S.gold-=cost;hurtEnemy(e,damageCalc(s.atk+cost*0.5,e.def,sk.p*mult),`${c.name}的${sk.n}`);break;}
-      case 'goldAoe':{const cost=Math.min(S.gold,80);S.gold-=cost;aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+cost*0.4,x.def,sk.p*mult),`${c.name}的${sk.n}`));break;}
+      case 'gold':{const cost=Math.min(S.gold,50);S.gold-=cost;hurtEnemy(e,damageCalc(s.atk+cost*0.5,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);break;}
+      case 'goldAoe':{const cost=Math.min(S.gold,80);S.gold-=cost;aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+cost*0.4,x.def,sk.p*mult),`${c.name}的${sk.n}`,_cls));break;}
       case 'bribe':{const cost=Math.min(S.gold,100);S.gold-=cost;log(`${c.name} 花 ${cost}G 賄賂，敵人攻勢減弱！`);aliveEnemies().forEach(x=>x.debuff=3);break;}
       case 'steal':{const g=20+Math.floor(Math.random()*60);S.gold+=g;log(`${c.name} 偷到了 ${g}G！`,'sys');break;}
-      case 'luck':{const r=Math.random();if(r<0.4&&aliveEnemies().length)hurtEnemy(aliveEnemies()[0],damageCalc(s.atk,aliveEnemies()[0].def,3*mult),`${c.name}的${sk.n}`);else if(r<0.7){c.hp=Math.min(s.maxHp,c.hp+50);log(`${c.name} 回復 50 HP。`,'heal');}else log('什麼都沒發生…','dim');break;}
-      case 'miracle':{const r=Math.random();if(r<0.35)aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+25,x.def,2.2*mult),`${c.name}的${sk.n}`));else if(r<0.7){aliveParty().forEach(t=>t.hp=Math.min(stats(t).maxHp,t.hp+70));log('奇蹟！全隊回復。','heal');}else log('奇蹟沒有發生…','dim');break;}
+      case 'luck':{const r=Math.random();if(r<0.4&&aliveEnemies().length)hurtEnemy(aliveEnemies()[0],damageCalc(s.atk,aliveEnemies()[0].def,3*mult),`${c.name}的${sk.n}`,_cls);else if(r<0.7){c.hp=Math.min(s.maxHp,c.hp+50);log(`${c.name} 回復 50 HP。`,'heal');}else log('什麼都沒發生…','dim');break;}
+      case 'miracle':{const r=Math.random();if(r<0.35)aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(s.atk+25,x.def,2.2*mult),`${c.name}的${sk.n}`,_cls));else if(r<0.7){aliveParty().forEach(t=>t.hp=Math.min(stats(t).maxHp,t.hp+70));log('奇蹟！全隊回復。','heal');}else log('奇蹟沒有發生…','dim');break;}
     }
     consume();afterPlayer();
   };
-  if(needTarget&&c.isPlayer)pickTarget(exec);
+  if(needTarget&&c.isPlayer&&!S.autoBattle)pickTarget(exec);
   else exec(aliveEnemies()[Math.floor(Math.random()*Math.max(1,aliveEnemies().length))]);
 }
 function afterPlayer(){renderBattle();if(!checkBattleEnd())return;setTimeout(aiRound,550);}
@@ -483,7 +591,7 @@ function aiRound(){
     if(Math.random()<0.15&&c.tension<3){c.tension++;log(`${c.name} 蓄力！`);continue;}
     const e=aliveEnemies()[Math.floor(Math.random()*aliveEnemies().length)];
     const s=stats(c);const mult=TENSION_MULT[c.tension];c.tension=0;
-    hurtEnemy(e,damageCalc(s.atk*(c.buffAtk?1.25:1),e.def,mult),c.name);
+    hurtEnemy(e,damageCalc(s.atk*(c.buffAtk?1.25:1),e.def,mult),c.name,skillClass(c,null));
   }
   renderBattle();if(!checkBattleEnd())return;
   setTimeout(enemyRound,550);
@@ -496,14 +604,15 @@ function useSkillAI(c,sk){
 function useSkillInner(c,sk){
   // 與 useSkill 相同邏輯的 AI 版（不呼叫 afterPlayer）
   const e=aliveEnemies()[Math.floor(Math.random()*Math.max(1,aliveEnemies().length))];
+  const _cls=skillClass(c,sk);
   c.mp-=sk.mp;const s=stats(c);const mult=TENSION_MULT[c.tension];c.tension=0;
   if(sk.t==='heal'){const t=aliveParty().sort((a,b)=>a.hp/stats(a).maxHp-b.hp/stats(b).maxHp)[0];const v=Math.floor((30+s.atk*sk.p)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);log(`${c.name}的${sk.n}：${t.name} 回復 ${v} HP。`,'heal');}
   else if(sk.t==='healAll'){aliveParty().forEach(t=>{const v=Math.floor((22+s.atk*sk.p*0.8)*mult);t.hp=Math.min(stats(t).maxHp,t.hp+v);});log(`${c.name}的${sk.n}：全隊回復！`,'heal');}
-  else if(sk.t==='aoe'||sk.t==='aoeM'){aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(sk.t==='aoe'?s.atk:s.atk+18,x.def*(sk.t==='aoe'?1:0.4),sk.p*mult),`${c.name}的${sk.n}`));}
-  else if(sk.t==='phys2'){hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);if(e.hp>0)hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);}
-  else if(sk.t==='magic'){hurtEnemy(e,damageCalc(s.atk+18,e.def*0.4,sk.p*mult),`${c.name}的${sk.n}`);}
-  else if(sk.t==='drain'){const d=damageCalc(s.atk,e.def,sk.p*mult);hurtEnemy(e,d,`${c.name}的${sk.n}`);c.hp=Math.min(s.maxHp,c.hp+Math.floor(d/2));}
-  else{hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`);}
+  else if(sk.t==='aoe'||sk.t==='aoeM'){aliveEnemies().slice().forEach(x=>hurtEnemy(x,damageCalc(sk.t==='aoe'?s.atk:s.atk+18,x.def*(sk.t==='aoe'?1:0.4),sk.p*mult),`${c.name}的${sk.n}`,_cls));}
+  else if(sk.t==='phys2'){hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);if(e.hp>0)hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);}
+  else if(sk.t==='magic'){hurtEnemy(e,damageCalc(s.atk+18,e.def*0.4,sk.p*mult),`${c.name}的${sk.n}`,_cls);}
+  else if(sk.t==='drain'){const d=damageCalc(s.atk,e.def,sk.p*mult);hurtEnemy(e,d,`${c.name}的${sk.n}`,_cls);c.hp=Math.min(s.maxHp,c.hp+Math.floor(d/2));}
+  else{hurtEnemy(e,damageCalc(s.atk,e.def,sk.p*mult),`${c.name}的${sk.n}`,_cls);}
 }
 function enemyRound(){
   const posMult=[1,0.85,0.7,0.6];
@@ -548,9 +657,13 @@ function checkBattleEnd(){
       Object.keys(S.fatigue).forEach(k=>{if(k!==d.n)S.fatigue[k]=Math.max(0,S.fatigue[k]-1);});
       if(Math.random()<0.75){
         const day=new Date().getDay();
-        const orb=ORBS.find(o=>o.day===day)||ORBS[Math.floor(Math.random()*6)];
-        S.orbs[orb.id]=(S.orbs[orb.id]||0)+1;
-        log(`🔮 寶箱掉落【${orb.emo} ${orb.n}】！（持有 ${S.orbs[orb.id]}）`,'sys');
+        const orb=ORBS.find(o=>o.day===day);
+        if(orb){
+          S.orbs[orb.id]=(S.orbs[orb.id]||0)+1;
+          log(`🔮 寶箱掉落【${orb.emo} ${orb.n}】！（持有 ${S.orbs[orb.id]}）`,'sys');
+        }else{
+          log('週日是寶玉休息日，寶箱裡沒有寶玉。','dim');
+        }
       }
       if(Math.random()<0.4){
         const pool=Object.values(JOB_ITEMS).filter(x=>!S.keyItems.includes(x));
@@ -661,18 +774,25 @@ function startGuildBattle(){
 // ===== Home / 祭壇 / 許願泉 / 黑市 / 排名 =====
 function showHome(){
   const orbTxt=ORBS.map(o=>`${o.emo}${o.n}×${S.orbs[o.id]||0}`).join('　');
-  const seedBtns=Object.keys(SEEDS).map(k=>`<button ${(S.seeds[k]||0)>0?'':'disabled'} onclick="useSeed('${k}')">🌱 ${SEEDS[k].n}（${SEEDS[k].desc}）持有 ${S.seeds[k]||0}<small>對自己使用，永久提升</small></button>`).join('');
+  const seedBtns=Object.keys(SEEDS).map(k=>`<button ${(S.seeds[k]||0)>0?'':'disabled'} onclick="askUseSeed('${k}')">🌱 ${SEEDS[k].n}（${SEEDS[k].desc}）持有 ${S.seeds[k]||0}<small>對自己使用，永久提升</small></button>`).join('');
   showSheet(`<h2>🏠 Home 據點</h2>
   <div class="card" style="margin-bottom:7px">🔮 六寶玉：${orbTxt}<br>
   <span style="color:#b9c6ff;font-size:12px">寶玉由任務寶箱掉落，顏色依星期決定（週一銀、週二紅、週三藍、週四綠、週五黃、週六紫）。集齊六色可在復活祭壇奉獻，喚醒鳳凰。</span></div>
-  <button onclick="offerOrbs()">🕊️ 復活祭壇：奉獻六寶玉</button>
+  <button onclick="askOfferOrbs()">🕊️ 復活祭壇：奉獻六寶玉</button>
   <button onclick="showFountain()">⛲ 許願泉（SP 換能力）</button>
   <button onclick="showBlackMarket()">🌑 黑市（價格浮動）</button>
   <button ${S.party[0].jobChanges>=3?'':'disabled'} onclick="showSecretShop()">🔐 秘密商店（轉職 3 次解鎖）</button>
-  <button onclick="alchemy()">⚗️ 鍊金：藥草×2 → 魔力水</button>
+  <button onclick="askAlchemy()">⚗️ 鍊金：藥草×2 → 魔力水</button>
   <p style="color:#ffd76a;font-size:13px;margin:8px 0 5px">能力種子</p>${seedBtns}
   <button onclick="hideSheet()">返回</button>`);
 }
+function askUseSeed(k){askConfirm('確認使用',`對自己使用【${SEEDS[k].n}】（${SEEDS[k].desc}）？`,()=>useSeed(k),()=>showHome());}
+function askOfferOrbs(){askConfirm('復活祭壇','奉獻六色寶玉各 1 顆？',()=>offerOrbs(),()=>showHome());}
+function askAlchemy(){askConfirm('鍊金','消耗藥草 ×2，鍊成魔力水 ×1？',()=>alchemy(),()=>showHome());}
+function askBuyBlack(i){const st=blackMarketStock[i];const a=accById(st.id);
+  askConfirm('確認購買',`在黑市購買【${a.n}】，花費 ${st.price}G？<br>持有金幣：${S.gold}G`,()=>buyBlack(i),()=>showBlackMarket());}
+function askBuySeed(k){askConfirm('確認購買',`購買【${SEEDS[k].n}】，花費 ${SEEDS[k].price}G？<br>持有金幣：${S.gold}G`,()=>buySeed(k),()=>showSecretShop());}
+function askBuyKeyItem(){askConfirm('確認購買',`購買隨機轉職道具，花費 3000G？<br>持有金幣：${S.gold}G`,()=>buyKeyItem(),()=>showSecretShop());}
 function useSeed(k){
   if((S.seeds[k]||0)<=0)return;S.seeds[k]--;
   const p=S.party[0];p.base[SEEDS[k].stat]+=SEEDS[k].v;
@@ -714,14 +834,14 @@ function showBlackMarket(){
   }
   showSheet('<h2>🌑 黑市</h2><p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">價格每次來都不同，買到賺到。</p>'+
     blackMarketStock.map((s,i)=>{const a=accById(s.id);
-      return `<button ${S.gold>=s.price?'':'disabled'} onclick="buyBlack(${i})">💍 ${a.n}（${a.desc}）<small>${s.price}G（原價 ${a.price}G）</small></button>`;}).join('')+
+      return `<button ${S.gold>=s.price?'':'disabled'} onclick="askBuyBlack(${i})">💍 ${a.n}（${a.desc}）<small>${s.price}G（原價 ${a.price}G）</small></button>`;}).join('')+
     '<button onclick="showHome()">返回</button>',()=>showHome());
 }
 function buyBlack(i){const s=blackMarketStock[i];if(S.gold<s.price)return;S.gold-=s.price;S.inventory.acc.push(s.id);log(`${accById(s.id).n} 已放入裝備庫。`,'sys');save();renderParty();showBlackMarket();}
 function showSecretShop(){
   showSheet('<h2>🔐 秘密商店</h2>'+
-    Object.keys(SEEDS).map(k=>`<button ${S.gold>=SEEDS[k].price?'':'disabled'} onclick="buySeed('${k}')">🌱 ${SEEDS[k].n}（${SEEDS[k].desc}）<small>${SEEDS[k].price}G</small></button>`).join('')+
-    `<button ${S.gold>=3000?'':'disabled'} onclick="buyKeyItem()">🗝️ 隨機轉職道具<small>3000G</small></button>`+
+    Object.keys(SEEDS).map(k=>`<button ${S.gold>=SEEDS[k].price?'':'disabled'} onclick="askBuySeed('${k}')">🌱 ${SEEDS[k].n}（${SEEDS[k].desc}）<small>${SEEDS[k].price}G</small></button>`).join('')+
+    `<button ${S.gold>=3000?'':'disabled'} onclick="askBuyKeyItem()">🗝️ 隨機轉職道具<small>3000G</small></button>`+
     '<button onclick="showHome()">返回</button>',()=>showHome());
 }
 function buySeed(k){if(S.gold<SEEDS[k].price)return;S.gold-=SEEDS[k].price;S.seeds[k]=(S.seeds[k]||0)+1;log(`買了${SEEDS[k].n}。`,'sys');save();renderParty();showSecretShop();}
@@ -745,6 +865,22 @@ function showRanking(){
   六寶玉：${ORBS.map(o=>o.emo+(S.orbs[o.id]||0)).join(' ')}${S.phoenix?'　🕊️ 鳳凰已喚醒':''}
   </div><button onclick="hideSheet()">返回</button>`);
 }
+function showDex(){
+  const names=Object.keys(S.dex||{});
+  const rows=names.length?names.map(n=>{
+    const c=S.dex[n];const friend=S.dexFriend&&S.dexFriend[n];
+    const tier=c>=30?'⭐⭐⭐ 熟悉':c>=15?'⭐⭐ 了解':c>=5?'⭐ 認識':'初見';
+    const note=c>=15?'弱點與習性都摸透了，戰鬥更得心應手。':c>=5?'開始熟悉牠的行動模式。':'只見過幾次，還很陌生。';
+    return `<div class="card" style="margin-bottom:6px">${friend?'💗 ':''}${n} <span style="color:#ffd76a;font-size:12px">${tier}</span>
+    <br><span style="color:#b9c6ff;font-size:12px">擊敗 ${c} 次・${note}${friend?'・已交朋友':''}</span>
+    ${friend?`<button onclick="setSummon('${n}')" style="margin-top:6px;min-height:40px">${S.summon===n?'✅ 目前召喚獸':'設為召喚獸'}</button>`:''}
+    </div>`;}).join('')
+    :'<p style="font-size:13px;color:#b9c6ff">還沒有登錄任何怪物，打倒怪物就會自動登錄。</p>';
+  showSheet(`<h2>📖 怪物圖鑑（${names.length} 種）</h2>
+  <p style="font-size:12px;color:#b9c6ff;margin-bottom:8px">擊敗次數越多，圖鑑越豐富；被怪物喜歡（💗）後可設為召喚獸，戰鬥時有機率跑來幫忙。${S.summon?`目前召喚獸：${S.summon}`:''}</p>
+  ${rows}<button onclick="hideSheet()">返回</button>`);
+}
+function setSummon(n){S.summon=n;log(`💗 ${n} 成為你的召喚獸！`,'sys');save();showDex();}
 // ===== 開局 =====
 function showCreate(){
   const basics=JOBS.filter(j=>j.basic);
@@ -756,11 +892,8 @@ function createChar(jobId){
   const name=($('cname').value||'').trim()||'冒險者';
   hideSheet();newGame(name,jobId);
 }
-if(load()&&S.party){
-  if(!S.inventory)S.inventory={weapon:[],armor:[],acc:[]};
-  S.orbs=S.orbs||{};S.keyItems=S.keyItems||[];S.seeds=S.seeds||{};S.dex=S.dex||{};S.fatigue=S.fatigue||{};
-  if(S.autoBattle===undefined)S.autoBattle=false;if(S.phoenix===undefined)S.phoenix=false;
-  S.party.forEach(c=>{if(c.acc===undefined)c.acc=null;});
+if(load()){S=migrateSave(S);}
+if(S&&S.party){
   log('歡迎回來，冒險者。','sys');renderTown();
 }
 else showCreate();
