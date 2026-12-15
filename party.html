@@ -239,7 +239,7 @@ function hideSheet(){$('modal').classList.remove('show');}
 function renderTown(){
   $('enemies').innerHTML='';renderParty();
   setActions([
-    {label:'⚔️ 任務地城',fn:showDungeons},{label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},
+    {label:'⚔️ 任務地城',fn:showDungeons},{label:'🗺️ 迷宮探索',sub:'7×7・20回合找寶箱',fn:startMaze},{label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},
     {label:'🛒 商店',fn:showShop},{label:'🏨 旅店',sub:'50G 全回復',fn:inn},
     {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'Lv25 挑戰封印者',fn:startSeal},{label:'🏰 公會',fn:showGuild},{label:'🏠 Home 據點',fn:showHome},{label:'📋 角色狀態',fn:showStatus},
     {label:'🏆 排名榜',fn:showRanking},{label:'📖 怪物圖鑑',fn:showDex},{label:'💾 存檔碼',fn:showSaveCode},
@@ -686,6 +686,11 @@ function checkBattleEnd(){
     else if(D.guildBattle){S.guild.wins++;S.guild.points+=80;log(`🏰 公會戰勝利！公會點數 +80。`,'sys');D=null;save();setTimeout(renderTown,900);}
     else if(D.arena){S.arenaWins=(S.arenaWins||0)+1;log(`🏆 競技場勝利！累計 ${S.arenaWins} 勝。`,'sys');D=null;save();setTimeout(renderTown,900);}
     else if(isBoss){S.quests++;log(`🏆 完成任務：${d.n}！`,'sys');D=null;save();setTimeout(renderTown,900);}
+    else if(D.maze){const wasBoss=D.mazeBoss;D=null;
+      if(wasBoss&&Math.random()<0.75){const orb=ORBS.find(o=>o.day===new Date().getDay());
+        if(orb){S.orbs[orb.id]=(S.orbs[orb.id]||0)+1;log(`🔮 迷宮 Boss 掉落【${orb.emo} ${orb.n}】！（持有 ${S.orbs[orb.id]}）`,'sys');}
+        else log('週日是寶玉休息日，迷宮 Boss 沒有掉寶玉。','dim');}
+      save();if(wasBoss&&M)M.bossDone=true;renderBattle();if(M&&M.turns>0)setTimeout(showMaze,600);else if(M){M=null;log('⏰ 回合用完了，被送回城鎮。','hurt');setTimeout(renderTown,600);}}
     else{D.floor++;save();setActions([{label:`⬇️ 前進到第 ${D.floor} 層`,wide:true,fn:()=>nextFloor()},
       {label:'🏃 回城鎮',wide:true,fn:()=>{D=null;save();renderTown();}}]);}
     renderBattle();return false;
@@ -881,6 +886,78 @@ function showDex(){
   ${rows}<button onclick="hideSheet()">返回</button>`);
 }
 function setSummon(n){S.summon=n;log(`💗 ${n} 成為你的召喚獸！`,'sys');save();showDex();}
+// ===== 迷宮探索（原版風格 7x7 / 六版型 / 20 回合）=====
+const MAZE_PATTERNS=[
+["#######","#....T#","#.##.##","#..B..#","##.#.##","#..S..#","#######"],
+["#######","#T....#","##.##.#","#..B..#","#.###.#","#..S..#","#######"],
+["#######","#....T#","#.###.#","#.?B..#","#.#.###","#...S.#","#######"],
+["#######","#T....#","#.##.##","#..B?.#","###.#.#","#..S..#","#######"],
+["#######","#....T#","##.#.##","#..B..#","#.###.#","#..S..#","#######"],
+["#######","#T....#","#.###.#","#..B?.#","##.#.##","#..S..#","#######"]];
+let M=null;
+function startMaze(){
+  const pat=MAZE_PATTERNS[Math.floor(Math.random()*6)];
+  M={grid:pat.map(r=>r.split('')),turns:20,bossDone:false,visited:{}};
+  pat.forEach((r,y)=>{const x=r.indexOf('S');if(x>=0){M.x=x;M.y=y;}});
+  M.visited[M.x+','+M.y]=1;
+  log('🗺️ 進入迷宮洞窟！20 回合內找到寶箱。Boss 與寶箱都偽裝成普通通路，有些牆…好像不太對勁。','sys');
+  showMaze();
+}
+function showMaze(){
+  if(!M)return;
+  let cells='';
+  for(let y=0;y<7;y++)for(let x=0;x<7;x++){
+    const c=M.grid[y][x];const here=(x===M.x&&y===M.y);
+    const wall=(c==='#'||c==='?');
+    const bg=here?'#ffd76a':wall?'#232a52':(M.visited[x+','+y]?'#2c3a7d':'#1a2250');
+    cells+=`<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:${bg};border-radius:6px;font-size:20px">${here?'🧑':wall?'🧱':'·'}</div>`;
+  }
+  showSheet(`<h2>🗺️ 迷宮洞窟　剩餘回合 ${M.turns}</h2>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:340px;margin:0 auto 10px">${cells}</div>
+  <div style="display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center">
+    <span></span><button style="text-align:center" onclick="mazeMove(0,-1)">⬆️</button><span></span>
+    <button style="text-align:center" onclick="mazeMove(-1,0)">⬅️</button>
+    <button style="text-align:center" onclick="mazeMove(0,1)">⬇️</button>
+    <button style="text-align:center" onclick="mazeMove(1,0)">➡️</button>
+  </div>
+  <button onclick="mazeLeave()">🏃 放棄探索，回城鎮</button>`);
+}
+function mazeLeave(){M=null;hideSheet();log('離開了迷宮。','dim');renderTown();}
+function mazeMove(dx,dy){
+  if(!M)return;
+  const nx=M.x+dx,ny=M.y+dy;const c=M.grid[ny][nx];
+  if(c==='#'){log('🧱 是牆壁，過不去。','dim');return;}
+  if(c==='?'&&!M.visited[nx+','+ny])log('😲 牆壁竟然穿過去了！是隱藏通路！','sys');
+  M.x=nx;M.y=ny;M.visited[nx+','+ny]=1;M.turns--;
+  if(c==='T'){mazeTreasure();return;}
+  if(M.turns<=0){M=null;hideSheet();log('⏰ 回合用完了，被迷宮的力量送回城鎮。','hurt');renderTown();return;}
+  if(c==='B'&&!M.bossDone){mazeBattle(true);return;}
+  if(Math.random()<0.3){mazeBattle(false);return;}
+  showMaze();
+}
+function mazeBattle(isBoss){
+  hideSheet();M.turns=Math.max(0,M.turns-1);
+  const lv=S.party[0].lv;const scale=1+(lv-1)*0.16;
+  const mons=[['洞窟蝙蝠','🦇'],['迷宮史萊姆','🟢'],['石像守衛','🗿']];
+  let enemies;
+  if(isBoss){const hp=Math.floor(420*scale);enemies=[{name:'迷宮守護者',emo:'👹',hp,maxHp:hp,atk:Math.floor(26*scale),def:Math.floor(10*scale),agi:12,boss:true,poison:0,stun:0}];log('👹 通路中央竟然是 Boss！迷宮守護者出現了！','hurt');}
+  else{const count=2+Math.floor(Math.random()*2);enemies=Array.from({length:count},()=>{const[n,e]=mons[Math.floor(Math.random()*3)];const hp=Math.floor((55+Math.random()*35)*scale);return{name:n,emo:e,hp,maxHp:hp,atk:Math.floor((11+Math.random()*5)*scale),def:Math.floor(4*scale),agi:6+Math.random()*8,poison:0,stun:0,resistClass:['physical','magic','breath','dance','song'][Math.floor(Math.random()*5)]};});log('⚔️ 迷宮裡遭遇敵人！');}
+  D={dungeon:{n:'迷宮洞窟',lv:lv,floors:99,mon:mons,boss:['迷宮守護者','👹']},floor:1,enemies:enemies,maze:true,mazeBoss:isBoss};
+  renderBattle();playerTurn();
+}
+function mazeTreasure(){
+  const gold=200+S.party[0].lv*30+Math.floor(Math.random()*200);
+  S.gold+=gold;let extra='';
+  const r=Math.random();
+  if(r<0.4){const sk=Object.keys(SEEDS)[Math.floor(Math.random()*5)];S.seeds[sk]=(S.seeds[sk]||0)+1;extra=`，還有【${SEEDS[sk].n}】`;}
+  else if(r<0.7){S.items.herb+=2;extra='，還有藥草 ×2';}
+  else{const kind=['weapon','armor','acc'][Math.floor(Math.random()*3)];
+    if(kind==='acc'){const a=ACCESSORIES[Math.floor(Math.random()*ACCESSORIES.length)];S.inventory.acc.push(a.id);extra=`，還有飾品【${a.n}】`;}
+    else{const tier=Math.min(7,1+Math.floor(Math.random()*Math.min(7,1+Math.floor(S.party[0].lv/9))));S.inventory[kind].push(tier);extra=`，還有${kind==='weapon'?'武器':'防具'}【${kind==='weapon'?WEAPONS[tier][0]:ARMORS[tier][0]}】`;}}
+  log(`🎁 找到寶箱！獲得 ${gold}G${extra}！（剩餘回合 ${M.turns}）`,'sys');
+  if(S.guild)S.guild.points+=20;
+  M=null;hideSheet();save();renderTown();
+}
 // ===== 開局 =====
 function showCreate(){
   const basics=JOBS.filter(j=>j.basic);
