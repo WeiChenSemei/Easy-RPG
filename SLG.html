@@ -3,22 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>聖域之戰 - 防護與優化版</title>
+    <title>聖域之戰 v45 - 節奏與平衡版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body { background-color: #1a202c; color: #e2e8f0; touch-action: manipulation; font-family: 'Segoe UI', sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
-        .screen { display: none; height: 100vh; width: 100vw; flex-direction: column; }
+        :root { --app-h: 100svh; --battle-speed: 1; }
+        html, body { height: var(--app-h); }
+        body { background-color: #1a202c; color: #e2e8f0; touch-action: manipulation; font-family: 'Segoe UI', sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        button, .unit, .cell-highlight, .hero-card { touch-action: manipulation; }
+        .screen { display: none; height: var(--app-h); width: 100%; flex-direction: column; }
         .screen.active { display: flex; }
 
         /* 棋盤與地形 */
         #game-board {
-            position: relative; width: 100%; max-width: 450px; aspect-ratio: 6 / 8;
+            position: relative; width: min(100%, 450px, calc((var(--app-h) - 232px) * 0.75)); min-width: 240px; aspect-ratio: 6 / 8;
             background-color: #2d3748; 
             background-image: linear-gradient(rgba(255, 255, 255, 0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.15) 1px, transparent 1px);
             background-size: calc(100% / 6) calc(100% / 8); border: 2px solid #4a5568; box-shadow: 0 10px 25px rgba(0,0,0,0.5) inset; margin: 0 auto; transition: background-color 0.5s ease;
         }
         .terrain {
-            position: absolute; width: calc(100% / 6); height: calc(100% / 8); display: flex; align-items: center; justify-content: center; font-size: 2rem; z-index: 1; opacity: 0.8; pointer-events: none; transition: background-color 0.3s;
+            position: absolute; width: calc(100% / 6); height: calc(100% / 8); display: flex; align-items: center; justify-content: center; font-size: clamp(1.25rem, 8vw, 2rem); z-index: 1; opacity: 0.8; pointer-events: none; transition: background-color 0.3s;
         }
         .terrain-bush { background-color: rgba(72, 187, 120, 0.2); }
         .terrain-mountain { background-color: rgba(160, 174, 192, 0.2); }
@@ -33,8 +36,8 @@
         .terrain-altar { pointer-events: auto; background-color: rgba(236, 201, 75, 0.15); box-shadow: inset 0 0 10px rgba(236, 201, 75, 0.4); cursor: pointer; }
 
         /* 單位 */
-        .unit { position: absolute; width: calc(100% / 6); height: calc(100% / 8); transition: left 0.3s ease, top 0.3s ease, transform 0.2s, opacity 0.3s; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; z-index: 10; }
-        .unit-inner { width: 80%; height: 80%; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.5); position: relative; }
+        .unit { position: absolute; width: calc(100% / 6); height: calc(100% / 8); transition: left calc(0.3s / var(--battle-speed)) ease, top calc(0.3s / var(--battle-speed)) ease, transform 0.2s, opacity 0.3s; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; z-index: 10; }
+        .unit-inner { width: 80%; height: 80%; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: clamp(1rem, 6vw, 1.5rem); box-shadow: 0 4px 6px rgba(0,0,0,0.5); position: relative; }
         .faction-player .unit-inner { background: linear-gradient(135deg, #3182ce, #2b6cb0); border: 2px solid #63b3ed; }
         .faction-enemy .unit-inner { background: linear-gradient(135deg, #e53e3e, #c53030); border: 2px solid #fc8181; }
         .faction-obstacle .unit-inner { background: linear-gradient(135deg, #718096, #4a5568); border: 2px solid #a0aec0; border-radius: 8px; }
@@ -59,6 +62,15 @@
         .highlight-attack { background-color: #f56565; border: 2px solid #fed7d7; animation: attackPulse 1s infinite; z-index: 11;}
         .highlight-skill { background-color: #ecc94b; border: 2px solid #fef08a; animation: skillPulse 1s infinite; z-index: 11;}
         .highlight-heal { background-color: #48bb78; border: 2px solid #9ae6b4; animation: healPulse 1s infinite; z-index: 11;}
+.threat-cell { position: absolute; width: calc(100% / 6); height: calc(100% / 8); pointer-events: none; z-index: 4; background: repeating-linear-gradient(45deg, rgba(229,62,62,0.28) 0 6px, rgba(229,62,62,0.10) 6px 12px); border: 1px solid rgba(252,129,129,0.55); box-sizing: border-box;}
+.preview-chip { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); background: rgba(0,0,0,0.82); color: #fff; font-size: 0.62rem; font-weight: 800; line-height: 1.25; padding: 0 4px; border-radius: 999px; white-space: nowrap; pointer-events: none; border: 1px solid rgba(255,255,255,0.45);}
+.preview-chip.kill { background: rgba(153,27,27,0.92); border-color: #fca5a5;}
+.preview-chip.heal { background: rgba(22,101,52,0.92); border-color: #86efac;}
+.unit.in-threat .unit-inner { box-shadow: 0 0 0 2px #f56565, 0 0 10px rgba(245,101,101,0.9);}
+.unit.in-threat::after { content: '⚠'; position: absolute; top: -2px; right: 2px; font-size: 0.7rem; color: #feb2b2; text-shadow: 0 1px 2px #000; z-index: 12; pointer-events: none;}
+#battle-log-list { scrollbar-width: thin;}
+.log-line { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.06); line-height: 1.45;}
+.log-player { color: #90cdf4;}.log-enemy { color: #feb2b2;}.log-system { color: #fbd38d;}.log-good { color: #9ae6b4;}
 
         @keyframes pulse { 0% { opacity: 0.4; } 50% { opacity: 0.7; } 100% { opacity: 0.4; } }
         @keyframes attackPulse { 0% { opacity: 0.5; background-color: #f56565; } 50% { opacity: 0.8; background-color: #c53030; } 100% { opacity: 0.5; background-color: #f56565; } }
@@ -79,7 +91,7 @@
         .text-weak { color: #a0aec0; font-size: 1rem; }
         @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-40px) scale(1.2); opacity: 0; } }
 
-        #toast { position: absolute; top: 15%; left: 50%; transform: translate(-50%, -50%); background-color: rgba(0, 0, 0, 0.85); color: #ecc94b; padding: 12px 24px; border-radius: 8px; font-weight: bold; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none; text-align: center; white-space: nowrap; }
+        #toast { position: absolute; top: 15%; left: 50%; transform: translate(-50%, -50%); background-color: rgba(0, 0, 0, 0.85); color: #ecc94b; padding: 12px 24px; border-radius: 8px; font-weight: bold; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none; text-align: center; white-space: normal; width: max-content; max-width: min(92vw, 420px); line-height: 1.4; }
         
         .hero-card { border: 2px solid #4a5568; transition: all 0.2s; }
         .hero-card.selected { border-color: #ecc94b; box-shadow: 0 0 10px rgba(236, 201, 75, 0.5); background-color: #2c5282; }
@@ -106,7 +118,7 @@
 
     <!-- 征戰紀錄彈窗 -->
     <div id="stats-modal" class="absolute inset-0 bg-black bg-opacity-85 flex flex-col items-center justify-center z-[70] hidden p-4">
-        <div class="bg-gray-800 border-2 border-yellow-500 rounded-xl w-full max-w-md h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="bg-gray-800 border-2 border-yellow-500 rounded-xl w-full max-w-md h-[85svh] flex flex-col shadow-2xl overflow-hidden">
             <div class="bg-gray-900 p-4 border-b border-gray-700 flex justify-between items-center">
                 <h2 class="text-xl font-bold text-yellow-400">🏆 征戰紀錄</h2>
                 <button onclick="document.getElementById('stats-modal').classList.add('hidden')" class="text-gray-400 hover:text-white text-2xl font-bold">&times;</button>
@@ -186,7 +198,7 @@
 
     <!-- 遊戲說明書彈窗 -->
     <div id="manual-modal" class="absolute inset-0 bg-black bg-opacity-85 flex flex-col items-center justify-center z-[70] hidden p-4">
-        <div class="bg-gray-800 border-2 border-yellow-600 rounded-xl w-full max-w-md h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="bg-gray-800 border-2 border-yellow-600 rounded-xl w-full max-w-md h-[85svh] flex flex-col shadow-2xl overflow-hidden">
             <div class="bg-gray-900 p-4 border-b border-gray-700 flex justify-between items-center">
                 <h2 class="text-xl font-bold text-yellow-400">📖 遊戲說明書</h2>
                 <button onclick="toggleManual(false)" class="text-gray-400 hover:text-white text-2xl font-bold">&times;</button>
@@ -207,7 +219,7 @@
                 <!-- 2. 氣候類型 -->
                 <section>
                     <h3 class="text-lg text-white font-bold border-b border-gray-600 pb-1 mb-2">☁️ 氣象變化</h3>
-                    <p class="mb-2 text-xs text-gray-400">戰鬥區域會遭遇隨機氣候（雨天、狂風、洪水會導致視線不良影響神器射程加成）：</p>
+                    <p class="mb-2 text-xs text-gray-400">戰鬥區域會遭遇隨機氣候（暴雨、雷雨、狂風、洪水會導致視線不良影響神器射程加成）：</p>
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <div>☀️ <b class="text-white">晴朗：</b>無特別效果</div>
                         <div>🌧️ <b class="text-blue-300">暴雨：</b>全體移動力 -1</div>
@@ -247,7 +259,7 @@
                 <!-- 5. 進階轉職 -->
                 <section>
                     <h3 class="text-lg text-white font-bold border-b border-gray-600 pb-1 mb-2">🎓 進階轉職</h3>
-                    <p>在每 3 關的首領戰中，有 60% 機率遭遇敵方<span class="text-purple-400 font-bold">「職業導師」</span>。若隊伍中有對應基礎職業的英雄，只要成功戰勝導師，該名學徒便會<b>進階轉職</b>！最高可達 <span class="text-yellow-400 font-bold">★★★ 三星</span>，大幅提升基礎屬性與技能威力。</p>
+                    <p>在每 3 關的首領戰中，會先判定 35% 隱藏首領；未出現時，再有 60% 機率遭遇敵方<span class="text-purple-400 font-bold">「職業導師」</span>。若隊伍中有對應基礎職業的英雄，只要成功戰勝導師，該名學徒便會<b>進階轉職</b>！最高可達 <span class="text-yellow-400 font-bold">★★★ 三星</span>，大幅提升基礎屬性與技能威力。</p>
                 </section>
                 
                 <!-- 新增：隱藏英雄 -->
@@ -256,10 +268,28 @@
                     <p>在首領戰中有機率遭遇強大的<span class="text-red-400 font-bold">「隱藏首領」</span>。他們具有全新的種族、職業與專屬技能。只要在戰鬥中擊敗他們，這些實力不凡的流浪強者就會<b>加入酒館陣容</b>為你效力！</p>
                 </section>
 
+                <section>
+<h3 class="text-lg text-white font-bold border-b border-gray-600 pb-1 mb-2">⚠️ 戰鬥資訊</h3>
+<ul class="space-y-2 list-disc pl-5">
+<li><b class="text-red-300">傷害預覽：</b>選取英雄後，可攻擊目標下方會顯示預估傷害；普通攻擊有 ±20% 浮動，<b>💀</b> 表示最低傷害也足以擊殺，<b>⚠️</b> 表示有機會擊殺。技能傷害與治療量為固定值。</li>
+<li><b class="text-red-300">威脅範圍：</b>開啟後，紅色斜紋格是敵人下回合「移動後可攻擊」的位置，顏色越深代表越多敵人能打到；站在裡面的英雄會出現 ⚠。牆壁與未解除結界會阻擋視線。</li>
+<li><b class="text-yellow-300">戰鬥紀錄：</b>點「📜 紀錄」可回看攻擊、技能、地形、天氣與回合事件。</li>
+</ul>
+</section>
+
+<section>
+                    <h3 class="text-lg text-white font-bold border-b border-gray-600 pb-1 mb-2">🪙 金幣、客棧與戰鬥速度</h3>
+                    <ul class="space-y-2 list-disc pl-5">
+                        <li><b class="text-yellow-300">金幣：</b>過關獲得金幣（一般戰鬥較多、首領戰最多），撤退或戰敗沒有獎勵。舊存檔首次進入 v45 會獲得 120 金幣啟動金。</li>
+                        <li><b class="text-green-300">客棧：</b>不再免費。全體缺多少 HP 就收多少金幣（1 HP = 1 金幣）；金幣不足時會花光金幣按比例治療，不會完全不能休息。</li>
+                        <li><b class="text-blue-300">戰鬥速度：</b>戰鬥畫面上方「⏩」可切換 1x／2x／3x，敵方與天氣動畫會同步加速，設定會記住。</li>
+                    </ul>
+                </section>
+
                 <!-- 6. 神器 -->
                 <section>
                     <h3 class="text-lg text-white font-bold border-b border-gray-600 pb-1 mb-2">💍 神器系統</h3>
-                    <p>擊敗一般的關卡首領（非導師）後，必定會獲得一件隨機的<span class="text-yellow-400 font-bold">史詩神器</span>。目前遊戲中共有 20 種不同的神器，它們能為全體英雄提供強大的被動增益，包含各項屬性加成、專屬種族加強，以及極其珍貴的保命復活道具！獲得全20件神器後將會持續隨機掉落，但僅紀錄收藏數量不疊加效果。</p>
+                    <p>擊敗一般的關卡首領（非導師、非隱藏首領）後，必定會獲得一件隨機的<span class="text-yellow-400 font-bold">史詩神器</span>。目前遊戲中共有 20 種不同的神器，它們能為全體英雄提供強大的被動增益，包含各項屬性加成、專屬種族加強，以及極其珍貴的保命復活道具！若抽到已擁有的神器，會自動轉換為 100 金幣並恢復全體英雄 20% 生命，不會白白浪費。</p>
                 </section>
             </div>
             
@@ -306,7 +336,7 @@
             </div>
 
             <h1 class="text-4xl font-bold text-yellow-500 mb-1 drop-shadow-md mt-1">聖域前線</h1>
-            <p class="text-gray-400 mb-4 text-sm">挑戰進度：第 <span id="town-level-num" class="text-white font-bold text-lg">1</span> 關</p>
+            <p class="text-gray-400 mb-4 text-sm">挑戰進度：第 <span id="town-level-num" class="text-white font-bold text-lg">1</span> 關 · <span class="text-yellow-400 font-bold">🪙 <span id="town-gold">120</span></span></p>
             
             <div id="artifact-container" class="w-full flex justify-center gap-2 mb-4 flex-wrap min-h-[40px]"></div>
 
@@ -323,8 +353,8 @@
             <div class="w-full flex flex-col gap-3">
                 <button onclick="restAtInn()" class="bg-green-700 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-xl shadow border-b-4 border-green-900 active:border-b-0 active:translate-y-1 flex items-center">
                     <span class="text-2xl mr-3">⛺</span> 
-                    <span class="flex-1 text-left">客棧休息 <span class="text-xs font-normal text-green-200 block">全體恢復生命</span></span>
-                    <span class="bg-green-900 px-2 py-1 rounded text-sm text-yellow-400 border border-green-800">免費</span>
+                    <span class="flex-1 text-left">客棧休息 <span id="inn-desc" class="text-xs font-normal text-green-200 block">依缺血量收費（1 HP = 1 金幣）</span></span>
+                    <span id="inn-cost" class="bg-green-900 px-2 py-1 rounded text-sm text-yellow-400 border border-green-800">🪙 0</span>
                 </button>
                 <button onclick="switchScreen('screen-roster')" class="bg-blue-700 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-xl shadow border-b-4 border-blue-900 active:border-b-0 active:translate-y-1 flex items-center">
                     <span class="text-2xl mr-3">🍻</span> <span class="flex-1 text-left">酒館編隊 <span class="text-xs font-normal text-blue-200 block">管理英雄與技能</span></span>
@@ -372,9 +402,16 @@
                 <p id="turn-indicator" class="text-[0.65rem] text-blue-300 font-semibold leading-tight truncate">回合: 玩家階段</p>
             </div>
             <button id="end-turn-btn" class="bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-1 px-3 text-sm rounded shadow ml-1 flex-shrink-0">結束回合</button>
-        </header>
+ </header>
 
-        <!-- 變薄的戰鬥面板 -->
+<div class="bg-gray-900 h-8 px-2 flex items-center gap-2 border-b border-gray-700 shrink-0 z-20">
+<button id="btn-threat" onclick="toggleThreat()" class="bg-gray-700 border border-gray-500 text-gray-200 font-bold py-0.5 px-2 text-[0.65rem] rounded shadow flex-shrink-0">⚠️ 威脅範圍</button>
+<button id="btn-speed" onclick="cycleBattleSpeed()" class="bg-gray-700 border border-gray-500 text-gray-200 font-bold py-0.5 px-2 text-[0.65rem] rounded shadow flex-shrink-0">⏩ 1x</button>
+            <button onclick="toggleBattleLog()" class="bg-gray-700 border border-gray-500 text-gray-200 font-bold py-0.5 px-2 text-[0.65rem] rounded shadow flex-shrink-0">📜 紀錄</button>
+<span id="preview-text" class="text-[0.65rem] text-gray-300 truncate flex-1">選取英雄後，紅格數字為預估傷害</span>
+</div>
+
+<!-- 變薄的戰鬥面板 -->
         <div id="unit-panel" class="bg-gray-700 h-10 flex items-center px-2 shadow-inner text-sm transition-opacity duration-200 opacity-0 z-20 relative border-b border-gray-600 shrink-0">
             <div id="panel-icon" class="text-xl mr-2 drop-shadow-md">🛡️</div>
             <div class="flex-1 flex items-center justify-between text-xs whitespace-nowrap overflow-hidden">
@@ -407,6 +444,14 @@
         <!-- 增加底部 padding 避開原生地部導航列 -->
         <main class="flex-1 flex items-center justify-center p-2 pb-8 overflow-hidden bg-gray-900 relative">
             <div id="game-board"></div>
+
+<div id="battle-log-panel" class="absolute left-2 right-2 bottom-2 max-h-[46%] bg-gray-900 bg-opacity-95 border border-gray-600 rounded-xl shadow-2xl z-40 hidden flex-col overflow-hidden">
+<div class="flex justify-between items-center px-3 py-2 bg-gray-800 border-b border-gray-700">
+<span class="text-yellow-400 font-bold text-sm">📜 戰鬥紀錄</span>
+<button onclick="toggleBattleLog(false)" class="text-gray-300 text-xl leading-none font-bold">&times;</button>
+</div>
+<div id="battle-log-list" class="px-3 py-2 overflow-y-auto text-xs text-gray-200"></div>
+</div>
             
             <div id="battle-modal" class="absolute inset-0 bg-black bg-opacity-85 flex flex-col items-center justify-center z-50 hidden">
                 <h2 id="battle-result-title" class="text-5xl font-bold mb-4 drop-shadow-lg">勝利</h2>
@@ -529,22 +574,25 @@
             { name: '變異食人魔', race: '怪物', classType: CLASS_MELEE, type: '首領', icon: '🧟', maxHp: 95, atk: 13, moveRange: 2, atkRange: 1 }, { name: '深海巨蟲', race: '怪物', classType: CLASS_AGILE, type: '首領', icon: '🐛', maxHp: 75, atk: 15, moveRange: 3, atkRange: 2 }
         ];
 
-        // 升級 V42: 修復移動軌跡Bug，重新排版單行狀態列與置底按鈕區
+        // V43: 修復重複移動/重複結算/非同步撤退競態、存檔防護、iOS 版面與效能優化（存檔 key 沿用 v42，舊存檔可續）
         const SAVE_KEY = 'sanctuary_tactics_v42'; 
         let heroRuntime = []; 
         let globalState = {};
-        let bState = { units: [], terrain: [], currentTurn: FACTION_PLAYER, selectedUnit: null, phase: 'IDLE', boardElement: document.getElementById('game-board'), highlightElements: [], reviveUsed: false, startTime: 0 };
+        let bState = { units: [], terrain: [], currentTurn: FACTION_PLAYER, selectedUnit: null, phase: 'IDLE', boardElement: document.getElementById('game-board'), highlightElements: [], reviveUsed: false, startTime: 0,session: 0, battleOver: false, showThreat: (() => { try { return localStorage.getItem('sanctuary_tactics_threat') === '1';} catch(e) { return false;}})(), threatElements: [], log: [], turnCount: 1, speed: (() => { try { const v = Number(localStorage.getItem('sanctuary_tactics_speed')); return [1,2,3].includes(v) ? v : 1; } catch(e) { return 1; } })() };
 
         function initGlobalState() { 
             globalState = { 
-                currentLevel: 1, selectedHeroIds: ['h1', 'h2', 'h3', 'h4'], artifacts: [], currentLevelData: null, unlockedHiddenHeroes: [],
+                currentLevel: 1, gold: 120, selectedHeroIds: ['h1', 'h2', 'h3', 'h4'], artifacts: [], currentLevelData: null, unlockedHiddenHeroes: [],
                 stats: { totalPlaytime: 0, fastestClears: {}, levelCounts: {}, flawlessVictories: 0, heroUsage: {}, bossKills: {}, artifactsCount: {}, weatherCount: {}, altarTouches: 0, teamWipes: 0, successfulEscapes: 0, retreats: 0, innRests: 0 }
             }; 
         }
-        function initHeroes() { heroRuntime = allHeroes.map(h => ({ ...h, hp: h.maxHp, tier: 0, type: classNames[h.baseType][0], currentCd: 0 })); }
+        function skillForTier(hero, tier) { const sk = { ...hero.skill }; if (tier >= 2) sk.power += 0.5; if (tier >= 3) sk.power += 1.0; return sk; }
+        function initHeroes() { heroRuntime = allHeroes.map(h => ({ ...h, skill: { ...h.skill }, hp: h.maxHp, tier: 0, type: classNames[h.baseType][0], currentCd: 0 })); }
 
         // 總時數計時器
-        setInterval(() => { if (globalState && globalState.stats) globalState.stats.totalPlaytime++; }, 1000);
+        setInterval(() => { if (globalState && globalState.stats && document.visibilityState !== 'hidden') globalState.stats.totalPlaytime++; }, 1000);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && globalState && globalState.stats) saveGame(); });
+        window.addEventListener('pagehide', () => { if (globalState && globalState.stats) saveGame(); });
 
         function formatTime(s) {
             if (!s && s !== 0) return '--';
@@ -555,9 +603,9 @@
         function saveGame() {
             try {
                 const saveData = {
-                    level: globalState.currentLevel, roster: globalState.selectedHeroIds, artifacts: globalState.artifacts, unlockedHiddenHeroes: globalState.unlockedHiddenHeroes, stats: globalState.stats,
+                    level: globalState.currentLevel, gold: globalState.gold, roster: globalState.selectedHeroIds, artifacts: globalState.artifacts, unlockedHiddenHeroes: globalState.unlockedHiddenHeroes, stats: globalState.stats,
                     heroes: heroRuntime.map(h => ({ id: h.id, hp: h.hp, maxHp: h.maxHp, atk: h.atk, tier: h.tier, type: h.type, currentCd: h.currentCd })),
-                    currentLevelData: globalState.currentLevelData
+                    currentLevelData: globalState.currentLevelData ? { ...globalState.currentLevelData, terrain: (globalState.currentLevelData.terrain || []).map(t => { const { element, ...rest } = t; return rest; }) } : null
                 };
                 localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
             } catch(e) { console.warn("本機存儲失敗，可能是瀏覽器隱私設定限制。遊戲仍可繼續。"); }
@@ -567,23 +615,34 @@
             initGlobalState(); initHeroes();
             try {
                 const saved = localStorage.getItem(SAVE_KEY);
-                if (saved) {
-                    const data = JSON.parse(saved);
-                    globalState.currentLevel = data.level || 1; 
-                    globalState.selectedHeroIds = (data.roster && data.roster.length > 0) ? data.roster : ['h1', 'h2', 'h3', 'h4']; 
-                    globalState.artifacts = data.artifacts || [];
-                    globalState.unlockedHiddenHeroes = data.unlockedHiddenHeroes || [];
-                    globalState.stats = data.stats || { totalPlaytime: 0, fastestClears: {}, levelCounts: {}, flawlessVictories: 0, heroUsage: {}, bossKills: {}, artifactsCount: {}, weatherCount: {}, altarTouches: 0, teamWipes: 0, successfulEscapes: 0, retreats: 0, innRests: 0 };
-                    
-                    if (data.currentLevelData && data.currentLevelData.mode) { globalState.currentLevelData = data.currentLevelData; } 
-                    else { globalState.currentLevelData = null; }
-
-                    if (data.heroes && data.heroes.length > 0) {
-                        data.heroes.forEach(sh => {
-                            let h = heroRuntime.find(x => x.id === sh.id);
-                            if (h) { h.hp = sh.hp; h.maxHp = sh.maxHp; h.atk = sh.atk; h.tier = sh.tier || 0; h.type = sh.type || h.type; h.currentCd = sh.currentCd || 0; }
-                        });
-                    }
+                if (!saved) return;
+                const data = JSON.parse(saved);
+                if (!data || typeof data !== 'object') return;
+                const num = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
+                globalState.currentLevel = Math.max(1, Math.floor(num(data.level, 1)));
+                globalState.gold = data.gold === undefined ? 120 : Math.max(0, Math.floor(num(data.gold, 120)));
+                const validHero = id => allHeroes.some(h => h.id === id);
+                const roster = [...new Set(Array.isArray(data.roster) ? data.roster.filter(validHero) : [])].slice(0, 4);
+                globalState.selectedHeroIds = roster.length ? roster : ['h1', 'h2', 'h3', 'h4'];
+                globalState.artifacts = [...new Set(Array.isArray(data.artifacts) ? data.artifacts.filter(id => artifactPool.some(a => a.id === id)) : [])];
+                globalState.unlockedHiddenHeroes = [...new Set(Array.isArray(data.unlockedHiddenHeroes) ? data.unlockedHiddenHeroes.filter(validHero) : [])];
+                const st = (data.stats && typeof data.stats === 'object') ? data.stats : {};
+                const dict = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+                globalState.stats = { totalPlaytime: Math.max(0, num(st.totalPlaytime, 0)), fastestClears: dict(st.fastestClears), levelCounts: dict(st.levelCounts), flawlessVictories: Math.max(0, num(st.flawlessVictories, 0)), heroUsage: dict(st.heroUsage), bossKills: dict(st.bossKills), artifactsCount: dict(st.artifactsCount), weatherCount: dict(st.weatherCount), altarTouches: Math.max(0, num(st.altarTouches, 0)), teamWipes: Math.max(0, num(st.teamWipes, 0)), successfulEscapes: Math.max(0, num(st.successfulEscapes, 0)), retreats: Math.max(0, num(st.retreats, 0)), innRests: Math.max(0, num(st.innRests, 0)) };
+                const ld = data.currentLevelData;
+                globalState.currentLevelData = (ld && [MODE_NORMAL, MODE_ESCAPE, MODE_PUZZLE, MODE_FOG].includes(ld.mode) && Array.isArray(ld.enemies) && Array.isArray(ld.terrain) && ld.theme && typeof ld.title === 'string'
+                    && ld.enemies.every(e => e && Array.isArray(e.pos) && e.pos.length === 2)) ? ld : null;
+                if (Array.isArray(data.heroes)) {
+                    data.heroes.forEach(sh => {
+                        if (!sh) return;
+                        let h = heroRuntime.find(x => x.id === sh.id);
+                        if (!h) return;
+                        h.maxHp = Math.max(1, num(sh.maxHp, h.maxHp)); h.atk = Math.max(1, num(sh.atk, h.atk));
+                        h.hp = Math.min(h.maxHp, Math.max(1, num(sh.hp, h.maxHp)));
+                        h.tier = Math.min(3, Math.max(0, Math.floor(num(sh.tier, 0))));
+                        h.type = classNames[h.baseType][h.tier]; h.skill = skillForTier(h, h.tier);
+                        h.currentCd = Math.max(0, Math.floor(num(sh.currentCd, 0)));
+                    });
                 }
             } catch(e) { initGlobalState(); initHeroes(); }
         }
@@ -593,19 +652,20 @@
             document.getElementById('reset-modal').classList.remove('hidden'); 
         }
         function executeReset() {
-            try { localStorage.removeItem(SAVE_KEY); } catch(e){} 
+            bState.session++; bState.battleOver = true; try { localStorage.removeItem(SAVE_KEY); } catch(e){} 
             document.getElementById('reset-modal').classList.add('hidden');
             initGlobalState(); initHeroes(); 
             globalState.currentLevelData = generateRandomLevel(globalState.currentLevel);
             saveGame(); switchScreen('screen-town'); showToast("進度已重置，新的冒險開始！");
         }
 
-        function confirmRetreat() { document.getElementById('retreat-modal').classList.remove('hidden'); }
+        function confirmRetreat() { if (bState.battleOver) return; document.getElementById('retreat-modal').classList.remove('hidden'); }
         function executeRetreat() {
             document.getElementById('retreat-modal').classList.add('hidden');
+            if (bState.battleOver) return;
+            bState.session++; bState.battleOver = true; bState.phase = 'ANIMATING'; clearHighlights();
             globalState.stats.retreats = (globalState.stats.retreats || 0) + 1;
-            globalState.currentLevelData = generateRandomLevel(globalState.currentLevel);
-            saveGame(); showBattleResult("戰術撤退", "部隊保留血量撤退回城鎮。<br>戰術失敗，本關卡將會重新生成佈局...", "text-gray-400", false);
+            showBattleResult("戰術撤退", "部隊保留血量撤退回城鎮。<br>戰術失敗，本關卡將會重新生成佈局...", "text-gray-400", false);
         }
 
         function toggleManual(show) { const modal = document.getElementById('manual-modal'); if (show) modal.classList.remove('hidden'); else modal.classList.add('hidden'); }
@@ -641,13 +701,13 @@
 
             const sortDict = (dict) => Object.entries(dict || {}).sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>0);
 
-            let heroesHtml = sortDict(st.heroUsage).map(([id, cnt]) => { let h = allHeroes.find(x=>x.id===id); return `${h.icon} ${h.name}: ${cnt}次`; }).join('<br>');
+            let heroesHtml = sortDict(st.heroUsage).map(([id, cnt]) => { let h = allHeroes.find(x=>x.id===id); return h ? `${h.icon} ${h.name}: ${cnt}次` : null; }).filter(Boolean).join('<br>');
             document.getElementById('stat-heroes').innerHTML = heroesHtml || '--';
 
             let bossesHtml = sortDict(st.bossKills).map(([name, cnt]) => `${name}: ${cnt}次`).join('<br>');
             document.getElementById('stat-bosses').innerHTML = bossesHtml || '--';
 
-            let artsHtml = sortDict(st.artifactsCount).map(([id, cnt]) => { let a = artifactPool.find(x=>x.id===id); return `${a.icon} ${a.name}: ${cnt}個`; }).join('<br>');
+            let artsHtml = sortDict(st.artifactsCount).map(([id, cnt]) => { let a = artifactPool.find(x=>x.id===id); return a ? `${a.icon} ${a.name}: ${cnt}個` : null; }).filter(Boolean).join('<br>');
             document.getElementById('stat-arts').innerHTML = artsHtml || '--';
 
             let weatherHtml = sortDict(st.weatherCount).map(([name, cnt]) => `${name}: ${cnt}次`).join('<br>');
@@ -680,7 +740,7 @@
         }
 
         function createGate(id, x, y, color) {
-            let icon = color === 'red' ? '🟥' : color === 'blue' ? '🟦' : color === 'green' ? '🟩' : '🟨'; let name = color === 'red' ? '紅結界' : color === 'blue' ? '藍結界' : color === 'green' ? '黃結界' : '黃結界';
+            let icon = color === 'red' ? '🟥' : color === 'blue' ? '🟦' : color === 'green' ? '🟩' : '🟨'; let name = color === 'red' ? '紅結界' : color === 'blue' ? '藍結界' : color === 'green' ? '綠結界' : '黃結界';
             return { id, name, race: '機關', classType: '結界', type: '門', icon, maxHp: 9999, hp: 9999, atk: 0, moveRange: 0, atkRange: 0, faction: 'obstacle', isPuzzleGate: true, isOpen: false, gateColor: color, pos: [x,y], hasActed: false };
         }
         function createWall(id, x, y) { return { id, name: '堅硬石牆', race: '地形', classType: '牆壁', type: '牆', icon: '🧱', maxHp: 9999, hp: 9999, atk: 0, moveRange: 0, atkRange: 0, faction: 'obstacle', isWall: true, pos: [x,y], hasActed: false }; }
@@ -815,20 +875,118 @@
             if (screenId === 'screen-town') { renderTown(); } else if (screenId === 'screen-roster') renderRoster();
         }
 
-        function showToast(msg) {
-            const toast = document.getElementById('toast'); toast.innerText = msg; toast.style.opacity = 1;
-            setTimeout(() => { toast.style.opacity = 0; }, 2500);
+ function showToast(msg) {
+const toast = document.getElementById('toast'); toast.innerText = msg; toast.style.opacity = 1;
+setTimeout(() => { toast.style.opacity = 0;}, 2500);
+}
+
+// ===== v44 戰鬥資訊：紀錄 / 預覽 / 威脅範圍 =====
+function setPreviewText(text) { const el = document.getElementById('preview-text'); if (el) el.innerText = text;}
+function addBattleLog(text, type = 'system') {
+bState.log.push({ text, type, turn: bState.turnCount});
+if (bState.log.length > 90) bState.log.splice(0, bState.log.length - 90);
+const list = document.getElementById('battle-log-list');
+if (list) {
+list.innerHTML = bState.log.map(e => `<div class="log-line log-${e.type}"><span class="text-gray-500">T${e.turn}</span> ${e.text}</div>`).join('');
+list.scrollTop = list.scrollHeight;
+requestAnimationFrame(() => { list.scrollTop = list.scrollHeight;});
+}
+}
+function toggleBattleLog(force) {
+const panel = document.getElementById('battle-log-panel'); if (!panel) return;
+const show = force!== undefined? force: panel.classList.contains('hidden');
+panel.classList.toggle('hidden',!show); panel.classList.toggle('flex', show);
+if (show) { const list = document.getElementById('battle-log-list'); requestAnimationFrame(() => { list.scrollTop = list.scrollHeight;});}
+}
+function counterLabel(counterCount, weakCount) {
+if (counterCount === 2) return '大剋制'; if (counterCount === 1) return '剋制'; if (weakCount > 0) return '抵抗'; return '';
+}
+function previewNormalDamage(attacker, defender) {
+const { multiplier, counterCount, weakCount} = calculateDamageMultiplier(attacker, defender);
+const variance = Math.floor(attacker.atk * 0.2);
+return { min: Math.max(1, Math.floor((attacker.atk - variance) * multiplier)), max: Math.max(1, Math.floor((attacker.atk + variance) * multiplier)), multiplier, label: counterLabel(counterCount, weakCount)};
+}
+function previewSkillEffect(attacker, defender) {
+const boosts = getArtifactBoosts();
+const skillMult = (boosts.skillPower && attacker.faction === FACTION_PLAYER)? 1.3: 1.0;
+if (attacker.skill.type === 'heal') return { heal: Math.floor(attacker.atk * attacker.skill.power * skillMult), label: '治療'};
+const { multiplier, counterCount, weakCount} = calculateDamageMultiplier(attacker, defender);
+const dmg = Math.max(1, Math.floor(Math.floor(attacker.atk * attacker.skill.power * skillMult) * multiplier));
+return { min: dmg, max: dmg, multiplier, label: counterLabel(counterCount, weakCount)};
+}
+function addPreviewChip(el, attacker, target, isSkill = false, isHeal = false) {
+const p = isSkill? previewSkillEffect(attacker, target): previewNormalDamage(attacker, target);
+const chip = document.createElement('span');
+let text, cls = 'preview-chip';
+if (isHeal) { text = `💚+${p.heal}`; cls += ' heal';}
+else {
+const killMark = p.min >= target.hp? ' 💀': (p.max >= target.hp? ' ⚠️': '');
+text = `⚔️${p.min === p.max? p.min: p.min + '~' + p.max}${killMark}`;
+if (p.min >= target.hp) cls += ' kill';
+}
+chip.className = cls; chip.innerText = text;
+chip.title = `${attacker.name} → ${target.name}：${isHeal? '治療 ' + p.heal: '預估傷害 ' + p.min + '~' + p.max + (p.label? '（' + p.label + '）': '')}，目標 HP ${target.hp}/${target.maxHp}`;
+el.appendChild(chip);
+return p;
+}
+function computeThreatCells() {
+const threat = new Map();
+bState.units.filter(u => u.faction === FACTION_ENEMY && u.hp > 0).forEach(enemy => {
+getMovableCells(enemy).forEach(cell => {
+for (let dx = -enemy.atkRange; dx <= enemy.atkRange; dx++) {
+for (let dy = -enemy.atkRange; dy <= enemy.atkRange; dy++) {
+if (Math.abs(dx) + Math.abs(dy) > enemy.atkRange) continue;
+const x = cell.x + dx, y = cell.y + dy;
+if (x < 0 || x >= COLS || y < 0 || y >= ROWS) continue;
+if (hasLineOfSight(cell.x, cell.y, x, y)) { const key = `${x},${y}`; if (!threat.has(key)) threat.set(key, new Set()); threat.get(key).add(enemy.id); }
+}
+}
+});
+});
+return threat;
+}
+function renderThreat() {
+bState.threatElements.forEach(el => el.remove()); bState.threatElements = [];
+const btn = document.getElementById('btn-threat');
+if (btn) { btn.className = bState.showThreat? 'bg-red-800 border border-red-400 text-white font-bold py-0.5 px-2 text-[0.65rem] rounded shadow flex-shrink-0': 'bg-gray-700 border border-gray-500 text-gray-200 font-bold py-0.5 px-2 text-[0.65rem] rounded shadow flex-shrink-0'; btn.innerText = bState.showThreat? '⚠️ 威脅：開': '⚠️ 威脅範圍';}
+if (!bState.showThreat ||!bState.boardElement) { bState.units.forEach(u => { if (u.element) u.element.classList.remove('in-threat');}); return;}
+const threat = computeThreatCells();
+threat.forEach((enemyIds, key) => {
+const [x, y] = key.split(',').map(Number);
+const el = document.createElement('div'); el.className = 'threat-cell';
+if (enemyIds.size >= 3) el.style.background = 'repeating-linear-gradient(45deg, rgba(220,38,38,0.55) 0 6px, rgba(220,38,38,0.30) 6px 12px)';
+else if (enemyIds.size === 2) el.style.background = 'repeating-linear-gradient(45deg, rgba(229,62,62,0.42) 0 6px, rgba(229,62,62,0.20) 6px 12px)';
+el.title = `${enemyIds.size} 名敵人可攻擊此格`;
+el.style.left = `${(x / COLS) * 100}%`; el.style.top = `${(y / ROWS) * 100}%`;
+bState.boardElement.appendChild(el); bState.threatElements.push(el);
+});
+bState.units.forEach(u => { if (u.element) u.element.classList.toggle('in-threat', u.faction === FACTION_PLAYER && u.hp > 0 && threat.has(`${u.x},${u.y}`));});
+}
+function setBattleSpeed(v) {
+            bState.speed = [1,2,3].includes(v) ? v : 1;
+            document.documentElement.style.setProperty('--battle-speed', bState.speed);
+            const btn = document.getElementById('btn-speed'); if (btn) btn.innerText = `⏩ ${bState.speed}x`;
+            try { localStorage.setItem('sanctuary_tactics_speed', String(bState.speed)); } catch(e) {}
         }
+        function cycleBattleSpeed() { setBattleSpeed(bState.speed >= 3 ? 1 : bState.speed + 1); setPreviewText(`戰鬥速度 ${bState.speed}x（敵方與天氣動畫同步加速）`); }
+        function battleDelay(ms) { return new Promise(r => setTimeout(r, ms / (bState.speed || 1))); }
+        function toggleThreat() {
+bState.showThreat =!bState.showThreat;
+try { localStorage.setItem('sanctuary_tactics_threat', bState.showThreat? '1': '0');} catch(e) {}
+renderThreat();
+setPreviewText(bState.showThreat? '紅色斜紋＝敵人移動後可攻擊的位置，⚠ 英雄在危險區': '選取英雄後，紅格數字為預估傷害');
+}
 
         function renderTown() {
             if (!globalState.currentLevelData || !globalState.currentLevelData.mode) { globalState.currentLevelData = generateRandomLevel(globalState.currentLevel); saveGame(); }
             document.getElementById('town-level-num').innerText = globalState.currentLevel;
-            const artContainer = document.getElementById('artifact-container'); artContainer.innerHTML = '';
-            if(globalState.artifacts.length === 0) artContainer.innerHTML = '<span class="text-gray-500 text-xs mt-2">尚未獲得任何神器</span>';
-            globalState.artifacts.forEach(aid => {
-                let art = artifactPool.find(a => a.id === aid);
-                if(art) artContainer.innerHTML += `<div class="bg-gray-800 border border-purple-500 rounded p-1 text-xl shadow cursor-pointer hover:bg-gray-700 active:scale-95 transition-transform" onclick="showArtifactInfo('${art.id}')">${art.icon}</div>`;
-            });
+            document.getElementById('town-gold').innerText = globalState.gold;
+            const innMissing = innMissingHp();
+            document.getElementById('inn-cost').innerText = innMissing === 0 ? '滿血' : `🪙 ${innMissing}`;
+            document.getElementById('inn-desc').innerText = innMissing === 0 ? '全體英雄已經滿血' : (globalState.gold >= innMissing ? `全體恢復生命（缺 ${innMissing} HP）` : `金幣不足，將按比例治療（缺 ${innMissing} HP）`);
+            const artContainer = document.getElementById('artifact-container');
+            const artHtml = globalState.artifacts.map(aid => { const art = artifactPool.find(a => a.id === aid); return art ? `<div class="bg-gray-800 border border-purple-500 rounded p-1 text-xl shadow cursor-pointer hover:bg-gray-700 active:scale-95 transition-transform" title="${art.name}" onclick="showArtifactInfo('${art.id}')">${art.icon}</div>` : ''; }).join('');
+            artContainer.innerHTML = artHtml || '<span class="text-gray-500 text-xs mt-2">尚未獲得任何神器</span>';
 
             const lvl = globalState.currentLevelData;
             document.getElementById('town-level-title').innerText = lvl.title;
@@ -851,28 +1009,39 @@
             else if (lvl.mode === MODE_FOG) descHtml = "🌫️ 暗霧探索：四周被濃霧籠罩，撤退點隱藏在最上方的一格。步步為營，避開陷阱與傳送陣，為隊伍開拓生路！";
             
             let descEl = document.getElementById('town-level-desc'); if(descEl) descEl.innerHTML = descHtml;
-            const intelContainer = document.getElementById('enemy-intel-list'); intelContainer.innerHTML = ''; const seen = new Set();
-            if (lvl.enemies && Array.isArray(lvl.enemies)) {
-                lvl.enemies.forEach(e => {
-                    if(!seen.has(e.name)) {
-                        seen.add(e.name); let isObs = e.faction === 'obstacle';
-                        let borderColor = e.isTutor ? 'border-purple-500' : (e.isBoss ? 'border-yellow-500' : (isObs ? 'border-gray-500' : 'border-gray-600'));
-                        let nameColor = e.isTutor ? 'text-purple-400' : (e.isBoss ? 'text-yellow-400' : (isObs ? 'text-gray-300' : 'text-white'));
-                        let badge = isObs ? `<span class="trait-badge bg-gray-600 border-gray-500">機關牆壁</span>` : `<span class="trait-badge bg-green-800 border-green-600">${e.race}</span><span class="trait-badge bg-red-800 border-red-600">${e.classType}</span>`;
-                        intelContainer.innerHTML += `<div class="bg-gray-700 border ${borderColor} rounded px-2 py-1 flex items-center text-xs shadow-sm"><span class="text-xl mr-1">${e.icon}</span><div><div class="${nameColor} font-bold">${e.name} ${e.isBoss && !e.isTutor ? '(首領)' : ''}</div><div class="flex gap-1 mt-0.5">${badge}</div></div></div>`;
-                    }
-                });
-            }
+            const intelContainer = document.getElementById('enemy-intel-list');
+            const intelMap = new Map();
+            (Array.isArray(lvl.enemies) ? lvl.enemies : []).forEach(e => { const key = e.name + '|' + e.maxHp + '|' + e.atk; if (!intelMap.has(key)) intelMap.set(key, { e, count: 0 }); intelMap.get(key).count++; });
+            intelContainer.innerHTML = [...intelMap.values()].map(({ e, count }) => {
+                const isObs = e.faction === 'obstacle';
+                const borderColor = e.isTutor ? 'border-purple-500' : (e.isBoss ? 'border-yellow-500' : (isObs ? 'border-gray-500' : 'border-gray-600'));
+                const nameColor = e.isTutor ? 'text-purple-400' : (e.isBoss ? 'text-yellow-400' : (isObs ? 'text-gray-300' : 'text-white'));
+                const badge = isObs ? '<span class="trait-badge bg-gray-600 border-gray-500">機關牆壁</span>' : `<span class="trait-badge bg-green-800 border-green-600">${e.race}</span><span class="trait-badge bg-red-800 border-red-600">${e.classType}</span>`;
+                const stats = isObs ? '' : `<div class="text-gray-400">HP ${e.maxHp} · ⚔️${e.atk} · 👟${e.moveRange} · 🏹${e.atkRange}</div>`;
+                return `<div class="bg-gray-700 border ${borderColor} rounded px-2 py-1 flex items-center text-xs shadow-sm"><span class="text-xl mr-1">${e.icon}</span><div><div class="${nameColor} font-bold">${e.name}${count > 1 ? ' ×' + count : ''}</div><div class="flex gap-1 my-0.5">${badge}</div>${stats}</div></div>`;
+            }).join('');
         }
 
+        function innMissingHp() {
+            return heroRuntime.filter(h => !h.isHidden || globalState.unlockedHiddenHeroes.includes(h.id))
+                .reduce((sum, h) => sum + Math.max(0, h.maxHp - h.hp), 0);
+        }
         function restAtInn() {
             const availableHeroes = heroRuntime.filter(h => !h.isHidden || globalState.unlockedHiddenHeroes.includes(h.id));
-            const isAllFull = availableHeroes.every(h => h.hp === h.maxHp);
-            if (isAllFull) { showToast("全體英雄已經是滿血狀態！"); return; }
-            
-            globalState.stats.innRests = (globalState.stats.innRests || 0) + 1; // 記錄補血次數
-            availableHeroes.forEach(h => h.hp = h.maxHp);
-            saveGame(); showToast("全體英雄已恢復最大生命值！");
+            const missing = innMissingHp();
+            if (missing === 0) { showToast("全體英雄已經是滿血狀態！"); return; }
+            if (globalState.gold <= 0) { showToast("金幣不足，先過關賺取金幣吧！"); return; }
+            const spend = Math.min(globalState.gold, missing);
+            const ratio = spend / missing;
+            let healed = 0;
+            availableHeroes.forEach(h => {
+                const amt = ratio >= 1 ? (h.maxHp - h.hp) : Math.floor((h.maxHp - h.hp) * ratio);
+                h.hp += amt; healed += amt;
+            });
+            globalState.gold -= spend;
+            globalState.stats.innRests = (globalState.stats.innRests || 0) + 1;
+            saveGame(); renderTown();
+            showToast(ratio >= 1 ? `花費 ${spend} 金幣，全體英雄恢復最大生命值！` : `花費 ${spend} 金幣，按比例恢復 ${healed} HP`);
         }
 
         function toggleHeroSelection(id) {
@@ -918,6 +1087,7 @@
                         <span class="trait-badge bg-red-800 border-red-600 text-[0.6rem] py-0.5 truncate" title="${hero.classType}·${hero.type}">${hero.classType}·${hero.type}</span>
                     </div>
                     
+                    <div class="text-[0.6rem] text-purple-300 w-full px-1 mb-1 truncate" title="${hero.skill.desc}（範圍 ${hero.skill.range}，CD ${hero.skill.maxCd}）">✨ ${hero.skill.name} · 範圍${hero.skill.range} · CD${hero.skill.maxCd}</div>
                     <div class="text-[0.65rem] text-gray-300 flex justify-between w-full px-1 mb-2">
                         <span title="攻擊力">⚔️${hero.atk}</span> <span title="移動力">👟${dMove}</span> <span title="攻擊範圍">🏹${dRange}</span>
                     </div>
@@ -936,11 +1106,14 @@
         // --- 戰鬥系統 ---
         function startLevel() {
             if (globalState.selectedHeroIds.length === 0) { showToast("請至少選擇一名夥伴！"); return; }
+            if (globalState.currentLevelData && globalState.currentLevelData.mode === MODE_PUZZLE && globalState.selectedHeroIds.length < 4) { showToast("機關迷宮需要 4 名夥伴：3 人踩陣、1 人突圍！"); return; }
             
             const levelConfig = globalState.currentLevelData; const boosts = getArtifactBoosts();
             let weather = levelConfig.weather;
             
-            // 紀錄使用次數與天氣
+            // 紀錄使用次數與天氣（舊存檔缺欄位時先補齊，避免開戰即崩潰）
+            if (!globalState.stats || typeof globalState.stats !== 'object') globalState.stats = {};
+            ['fastestClears','levelCounts','heroUsage','bossKills','artifactsCount','weatherCount'].forEach(k => { if (!globalState.stats[k] || typeof globalState.stats[k] !== 'object') globalState.stats[k] = {}; });
             globalState.selectedHeroIds.forEach(id => globalState.stats.heroUsage[id] = (globalState.stats.heroUsage[id] || 0) + 1);
             if (weather && weather.name !== '晴朗') globalState.stats.weatherCount[weather.name] = (globalState.stats.weatherCount[weather.name] || 0) + 1;
 
@@ -952,7 +1125,7 @@
             
             document.getElementById('battle-modal').classList.add('hidden');
             bState.boardElement.style.backgroundColor = levelConfig.theme.bg; bState.boardElement.innerHTML = '';
-            bState.units = []; bState.highlightElements = []; bState.currentTurn = FACTION_PLAYER; bState.phase = 'IDLE'; bState.selectedUnit = null; bState.terrain = levelConfig.terrain || [];
+            bState.session++; bState.battleOver = false; bState.log = []; bState.threatElements = []; bState.turnCount = 1; toggleBattleLog(false); bState.units = []; bState.highlightElements = []; bState.currentTurn = FACTION_PLAYER; bState.phase = 'IDLE'; bState.selectedUnit = null; bState.terrain = (levelConfig.terrain || []).map(t => ({ ...t, element: null }));
             bState.reviveUsed = false; 
             bState.startTime = Date.now(); // 戰鬥開始計時
             
@@ -963,15 +1136,15 @@
                 let bMove = heroDef.moveRange + boosts.move; if (boosts.agileMove && heroDef.classType === CLASS_AGILE) bMove += 1;
                 if (weather) { if (weather.name === '洪水') bMove = 1; else if (weather.name === '暴雨') bMove = Math.max(1, bMove - 1); }
                 let bRange = heroDef.atkRange + ((boosts.rangeMod && (heroDef.classType === CLASS_RANGED || heroDef.classType === CLASS_AGILE)) ? 1 : 0);
-                bState.units.push({ ...heroDef, faction: FACTION_PLAYER, x: pos[0], y: pos[1], moveRange: bMove, atkRange: bRange, hasActed: false, element: null });
+                bState.units.push({ ...heroDef, skill: { ...heroDef.skill }, faction: FACTION_PLAYER, x: pos[0], y: pos[1], moveRange: bMove, atkRange: bRange, hasActed: false, hasMoved: false, moveLocked: false, element: null });
             });
 
             levelConfig.enemies.forEach(e => { 
                 let faction = e.faction || FACTION_ENEMY; let eMove = e.moveRange || 2;
                 if (weather) { if (weather.name === '洪水') eMove = 1; else if (weather.name === '暴雨') eMove = Math.max(1, eMove - 1); }
-                bState.units.push({ ...e, faction: faction, x: e.pos[0], y: e.pos[1], hp: e.maxHp, moveRange: eMove, hasActed: false, element: null }); 
+                bState.units.push({ ...e, faction: faction, x: e.pos[0], y: e.pos[1], hp: e.maxHp, moveRange: eMove, hasActed: false, hasMoved: false, moveLocked: false, element: null }); 
             });
-            switchScreen('screen-battle'); renderUnits(); updatePuzzleState(); updateUI(); showToast("戰鬥開始！");
+            switchScreen('screen-battle'); renderUnits(); updatePuzzleState(); updateUI(); renderThreat(); setPreviewText("選取英雄後，紅格數字為預估傷害"); setBattleSpeed(bState.speed); addBattleLog(`⚔️ ${levelConfig.title}${weather && weather.name!== '晴朗'? ' · ' + weather.icon + weather.name: ''}`); showToast("戰鬥開始！");
         }
 
         function updateTerrainDOM(t) {
@@ -1014,7 +1187,7 @@
                     if (unit.faction !== 'obstacle' && unit.faction !== 'environment') {
                         let hpBg = document.createElement('div'); hpBg.className = 'hp-bar-bg';
                         let hpFill = document.createElement('div'); hpFill.className = 'hp-bar-fill'; hpFill.id = `hp-${unit.id}`;
-                        hpBg.appendChild(hpFill); inner.appendChild(hpBg);
+                        hpBg.appendChild(hpFill); inner.appendChild(hpBg); unit.hpFill = hpFill;
                     } else if (unit.isWall || unit.isPuzzleGate) { inner.style.borderRadius = '4px'; inner.style.borderWidth = '1px'; }
                     el.appendChild(inner); bState.boardElement.appendChild(el);
                     unit.element = el; el.addEventListener('click', (e) => handleUnitClick(unit, e));
@@ -1023,12 +1196,12 @@
                 
                 if (unit.faction !== 'obstacle' && unit.faction !== 'environment') {
                     const hpPercent = Math.max(0, (unit.hp / unit.maxHp) * 100);
-                    document.getElementById(`hp-${unit.id}`).style.width = `${hpPercent}%`;
-                    if(hpPercent < 30) document.getElementById(`hp-${unit.id}`).style.backgroundColor = '#e53e3e'; else document.getElementById(`hp-${unit.id}`).style.backgroundColor = '#48bb78';
+                    if (unit.hpFill) { unit.hpFill.style.width = `${hpPercent}%`; unit.hpFill.style.backgroundColor = hpPercent < 30 ? '#e53e3e' : '#48bb78'; }
                 }
-                if (unit.hasActed) unit.element.classList.add('exhausted'); else unit.element.classList.remove('exhausted');
-            });
-        }
+ if (unit.hasActed) unit.element.classList.add('exhausted'); else unit.element.classList.remove('exhausted');
+});
+if (bState.showThreat) renderThreat();
+}
 
         function updatePuzzleState() {
             if (globalState.currentLevelData.mode !== MODE_PUZZLE) return;
@@ -1050,6 +1223,7 @@
                     }
                 }
             });
+            if (bState.showThreat) renderThreat();
         }
 
         function clearHighlights() { bState.highlightElements.forEach(el => el.remove()); bState.highlightElements = []; }
@@ -1128,26 +1302,21 @@
         function getDistance(x1, y1, x2, y2) { return Math.abs(x1 - x2) + Math.abs(y1 - y2); }
 
         function getMovableCells(unit) {
-            let cells = []; let visited = new Set(); let queue = [{x: unit.x, y: unit.y, dist: 0}];
+            let cells = []; let visited = new Set([`${unit.x},${unit.y}`]); let queue = [{x: unit.x, y: unit.y, dist: 0}]; let head = 0;
             let currentT = getTerrainAt(unit.x, unit.y); let moveLimit = unit.moveRange;
             if (currentT && currentT.type === 'slow') moveLimit = Math.max(1, moveLimit - 1);
-
-            while (queue.length > 0) {
-                let curr = queue.shift(); let key = `${curr.x},${curr.y}`;
-                if (visited.has(key)) continue; visited.add(key);
+            while (head < queue.length) {
+                let curr = queue[head++];
                 let occupant = getUnitAt(curr.x, curr.y);
                 if (occupant && occupant.id !== unit.id) continue;
                 let t = getTerrainAt(curr.x, curr.y);
-                if (t && t.type === TERRAIN_TREE && (curr.x !== unit.x || curr.y !== unit.y)) continue; 
-
-                if (curr.dist <= moveLimit) {
-                    if (!occupant || occupant.id === unit.id) cells.push({x: curr.x, y: curr.y});
-                    if (t && t.type === 'fog' && (curr.x !== unit.x || curr.y !== unit.y)) continue;
-                    const dirs = [[0,1], [1,0], [0,-1], [-1,0]];
-                    for (let d of dirs) {
-                        let nx = curr.x + d[0]; let ny = curr.y + d[1];
-                        if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) queue.push({x: nx, y: ny, dist: curr.dist + 1});
-                    }
+                if (t && t.type === TERRAIN_TREE && (curr.x !== unit.x || curr.y !== unit.y)) continue;
+                if (curr.dist > moveLimit) continue;
+                cells.push({x: curr.x, y: curr.y});
+                if (t && t.type === 'fog' && (curr.x !== unit.x || curr.y !== unit.y)) continue;
+                for (let d of [[0,1],[1,0],[0,-1],[-1,0]]) {
+                    let nx = curr.x + d[0], ny = curr.y + d[1], key = `${nx},${ny}`;
+                    if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !visited.has(key)) { visited.add(key); queue.push({x: nx, y: ny, dist: curr.dist + 1}); }
                 }
             }
             return cells;
@@ -1190,34 +1359,41 @@
                 el.addEventListener('click', () => handleMoveClick(cell.x, cell.y));
                 bState.boardElement.appendChild(el); bState.highlightElements.push(el);
             });
-            getAttackableTargets(unit).forEach(target => {
-                let el = document.createElement('div'); el.className = `cell-highlight highlight-attack highlight-target pointer-events-none`; el.style.left = `${(target.x / COLS) * 100}%`; el.style.top = `${(target.y / ROWS) * 100}%`;
-                bState.boardElement.appendChild(el); bState.highlightElements.push(el);
-            });
-        }
+ const targets = getAttackableTargets(unit);
+targets.forEach(target => {
+let el = document.createElement('div'); el.className = `cell-highlight highlight-attack highlight-target pointer-events-none`; el.style.left = `${(target.x / COLS) * 100}%`; el.style.top = `${(target.y / ROWS) * 100}%`;
+addPreviewChip(el, unit, target);
+bState.boardElement.appendChild(el); bState.highlightElements.push(el);
+});
+setPreviewText(targets.length? `${unit.name}：藍格移動，紅格數字為預估傷害（💀可擊殺）`: `${unit.name}：藍格移動，技能／待命在上方指令列`);
+}
 
-        function showAttackRangeOnly(unit) {
+function showAttackRangeOnly(unit) {
             clearHighlights(); const targets = getAttackableTargets(unit);
-            if (targets.length === 0) { endUnitAction(unit); return; }
             bState.phase = 'ACTION_SELECTION';
-            targets.forEach(target => {
-                let el = document.createElement('div'); el.className = `cell-highlight highlight-attack highlight-target pointer-events-none`; el.style.left = `${(target.x / COLS) * 100}%`; el.style.top = `${(target.y / ROWS) * 100}%`;
-                bState.boardElement.appendChild(el); bState.highlightElements.push(el);
-            });
-            updateUI();
+ targets.forEach(target => {
+let el = document.createElement('div'); el.className = `cell-highlight highlight-attack highlight-target pointer-events-none`; el.style.left = `${(target.x / COLS) * 100}%`; el.style.top = `${(target.y / ROWS) * 100}%`;
+addPreviewChip(el, unit, target);
+bState.boardElement.appendChild(el); bState.highlightElements.push(el);
+});
+setPreviewText(targets.length? `${unit.name}：點紅格攻擊，數字為預估傷害（💀必殺／⚠️有機會）`: `${unit.name}：無普通攻擊目標，可用技能或待命`);
+updateUI();
         }
 
+        function effectiveSkillRange(unit) { const b = getArtifactBoosts(); return unit.skill.range + ((b.rangeMod && (unit.classType === CLASS_RANGED || unit.classType === CLASS_AGILE)) ? 1 : 0); }
         function handleSkillClick() {
             const unit = bState.selectedUnit; if(!unit || unit.currentCd > 0 || !unit.skill || bState.phase === 'SKILL_SELECTION') return;
             clearHighlights(); bState.phase = 'SKILL_SELECTION'; showToast(`選擇技能 [${unit.skill.name}] 的目標`);
-            const isHeal = unit.skill.type === 'heal'; const targets = getAttackableTargets(unit, unit.skill.range, isHeal);
+            const isHeal = unit.skill.type === 'heal'; const targets = getAttackableTargets(unit, effectiveSkillRange(unit), isHeal);
             
-            if(targets.length === 0) { showToast("範圍內沒有可選目標，可能被牆壁阻擋視線"); setTimeout(() => { bState.phase = 'MOVE_SELECTION'; showActionRanges(unit); }, 1500); return; }
-            targets.forEach(target => {
-                let el = document.createElement('div'); el.className = `cell-highlight highlight-target pointer-events-none ${isHeal ? 'highlight-heal' : 'highlight-skill'}`;
-                el.style.left = `${(target.x / COLS) * 100}%`; el.style.top = `${(target.y / ROWS) * 100}%`;
-                bState.boardElement.appendChild(el); bState.highlightElements.push(el);
-            });
+            if(targets.length === 0) { showToast("範圍內沒有可選目標，可能被牆壁阻擋視線"); const sess = bState.session; setTimeout(() => { if (sess !== bState.session || bState.battleOver || bState.selectedUnit !== unit || bState.phase !== 'SKILL_SELECTION') return; if (unit.hasMoved) showAttackRangeOnly(unit); else { bState.phase = 'MOVE_SELECTION'; showActionRanges(unit); } }, 800); return; }
+ targets.forEach(target => {
+let el = document.createElement('div'); el.className = `cell-highlight highlight-target pointer-events-none ${isHeal ? 'highlight-heal' : 'highlight-skill'}`;
+el.style.left = `${(target.x / COLS) * 100}%`; el.style.top = `${(target.y / ROWS) * 100}%`;
+addPreviewChip(el, unit, target, true, isHeal);
+bState.boardElement.appendChild(el); bState.highlightElements.push(el);
+});
+setPreviewText(`${unit.skill.name}：數字為${isHeal? '治療量': '固定技能傷害'}，點目標施放`);
         }
 
         function handleUnitClick(unit, event) {
@@ -1225,9 +1401,9 @@
             if (bState.currentTurn !== FACTION_PLAYER || bState.phase === 'ANIMATING' || unit.faction === 'environment') return;
 
             if (bState.phase === 'SKILL_SELECTION') {
-                const sUnit = bState.selectedUnit; const isHeal = sUnit.skill.type === 'heal'; const targets = getAttackableTargets(sUnit, sUnit.skill.range, isHeal);
+                const sUnit = bState.selectedUnit; const isHeal = sUnit.skill.type === 'heal'; const targets = getAttackableTargets(sUnit, effectiveSkillRange(sUnit), isHeal);
                 if(targets.find(t => t.id === unit.id)) { executeSkill(sUnit, unit); return; } 
-                else { bState.phase = 'MOVE_SELECTION'; showActionRanges(sUnit); return; } 
+                else { if (sUnit.hasMoved) showAttackRangeOnly(sUnit); else { bState.phase = 'MOVE_SELECTION'; showActionRanges(sUnit); } return; } 
             }
 
             if (unit.faction === FACTION_ENEMY || unit.faction === 'obstacle') {
@@ -1239,16 +1415,19 @@
                         return;
                     }
                 }
-                bState.selectedUnit = unit; updateUI(); clearHighlights(); return;
+                bState.selectedUnit = unit; updateUI(); clearHighlights(); if (unit.faction === FACTION_ENEMY) setPreviewText(`${unit.name}：移動 ${unit.moveRange}、射程 ${unit.atkRange}，開「威脅範圍」看它能打到的格子`); return;
             }
 
             if (unit.faction === FACTION_PLAYER) {
                 if (bState.selectedUnit && bState.selectedUnit.id === unit.id && bState.phase === 'MOVE_SELECTION') { bState.selectedUnit = null; bState.phase = 'IDLE'; clearHighlights(); updateUI(); return; }
                 if (!unit.hasActed) {
                     bState.selectedUnit = unit;
-                    unit.originalX = unit.x; // 記錄原始位置
-                    unit.originalY = unit.y; 
-                    bState.phase = 'MOVE_SELECTION'; updateUI(); showActionRanges(unit); unit.element.style.transform = 'scale(1.1)';
+                    if (unit.hasMoved) { showAttackRangeOnly(unit); }
+                    else {
+                        unit.originalX = unit.x; unit.originalY = unit.y;
+                        bState.phase = 'MOVE_SELECTION'; updateUI(); showActionRanges(unit);
+                    }
+                    unit.element.style.transform = 'scale(1.1)';
                     setTimeout(() => { if(unit.element) unit.element.style.transform = 'scale(1)'; }, 200);
                 } else { bState.selectedUnit = unit; updateUI(); clearHighlights(); }
             }
@@ -1258,9 +1437,9 @@
         function tryRevive(unit) {
             if (unit.faction === FACTION_PLAYER && unit.hp <= 0 && globalState.artifacts.includes('a20') && !bState.reviveUsed) {
                 bState.reviveUsed = true;
-                unit.hp = 15;
+                unit.hp = Math.min(unit.maxHp, 15);
                 updateGlobalHeroHp(unit);
-                showFloatingHtml(unit.x, unit.y, `<div class="text-green-400 font-bold text-xl drop-shadow">靈藥復活!</div>`);
+                showFloatingHtml(unit.x, unit.y, `<div class="text-green-400 font-bold text-xl drop-shadow">靈藥復活!</div>`); addBattleLog(`🍾 ${unit.name} 以神聖靈藥復活（HP ${unit.hp}）`, 'good');
                 renderUnits();
                 return true;
             }
@@ -1277,7 +1456,7 @@
                 else if (u.race === t.targetRace) targets.push(u);
             });
 
-            if (targets.length === 0) { showToast("沒有目標受到祭壇影響！"); return; }
+if (targets.length === 0) { showToast("沒有目標受到祭壇影響！"); addBattleLog(`🗿 祭壇啟動，但沒有目標受影響`); return;}
 
             for (let u of targets) {
                 if (t.effectType === 1) { u.atk += 3; showFloatingHtml(u.x, u.y, `<div class="text-yellow-400 font-bold">+3 攻擊</div>`); }
@@ -1288,8 +1467,9 @@
                 else if (t.effectType === 6) { let dmg = Math.floor(u.maxHp * 0.25); u.hp -= dmg; if(u.faction===FACTION_PLAYER) updateGlobalHeroHp(u); u.element.classList.add('anim-damage'); showFloatingHtml(u.x, u.y, `<div class="text-dmg">-${dmg}</div>`); }
             }
 
-            await new Promise(r => setTimeout(r, 600));
-            targets.forEach(u => { if(u.element) u.element.classList.remove('anim-damage'); });
+addBattleLog(`🗿 祭壇啟動：${t.desc}（影響 ${targets.length} 名單位）`);
+ await battleDelay(600);
+ targets.forEach(u => { if(u.element) u.element.classList.remove('anim-damage');});
             renderUnits();
 
             if ([3, 6].includes(t.effectType)) {
@@ -1300,9 +1480,9 @@
                     }
                     if (killed.length > 0) {
                         for (let u of killed) { if(u.element) { u.element.style.opacity = '0'; u.element.style.transform = 'scale(0)'; } }
-                        await new Promise(r => setTimeout(r, 300));
+                        await battleDelay(300);
                         killed.forEach(u => { if(u.element) u.element.remove(); });
-                        bState.units = bState.units.filter(u => u.hp > 0);
+                        bState.units = bState.units.filter(u => u.hp > 0); if (bState.showThreat) renderThreat();
                         updatePuzzleState();
                         checkWinCondition(null); // 通用觸發擊殺判定
                     }
@@ -1316,34 +1496,34 @@
                     let r = Math.random();
                     if (r < 0.40) t.type = 'normal'; else if (r < 0.60) t.type = 'trap'; else if (r < 0.80) t.type = 'teleport'; else t.type = 'slow';                    
                 }
-                updateTerrainDOM(t); await new Promise(res => setTimeout(res, 200));
+                updateTerrainDOM(t); addBattleLog(`🌫️ ${unit.name} 揭開濃霧：${t.type === 'escape'? '撤退點！': t.type === 'trap'? '陷阱': t.type === 'teleport'? '傳送陣': t.type === 'slow'? '泥沼': '安全地形'}`, unit.faction === FACTION_PLAYER? 'player': 'enemy'); await battleDelay(200);
             }
 
             if (t.type === 'escape') { checkWinCondition(unit, true); return; } 
             else if (t.type === 'trap') {
                 let dmg = Math.max(1, Math.floor(unit.maxHp * 0.15)); unit.hp -= dmg; updateGlobalHeroHp(unit); unit.element.classList.add('anim-damage');
-                showFloatingHtml(unit.x, unit.y, `<div class="text-dmg">-${dmg}</div>`); updateUI(); await new Promise(res => setTimeout(res, 400)); unit.element.classList.remove('anim-damage');
+                showFloatingHtml(unit.x, unit.y, `<div class="text-dmg">-${dmg}</div>`); addBattleLog(`🪤 ${unit.name} 踩中陷阱，受到 ${dmg} 傷害（HP ${Math.max(0, unit.hp)}/${unit.maxHp}）`, unit.faction === FACTION_PLAYER? 'enemy': 'good'); updateUI(); await battleDelay(400); unit.element.classList.remove('anim-damage');
                 if (unit.hp <= 0) {
                     if (tryRevive(unit)) return;
-                    unit.element.style.opacity = '0'; await new Promise(res => setTimeout(res, 300));
-                    unit.element.remove(); bState.units = bState.units.filter(u => u.id !== unit.id); updatePuzzleState(); checkWinCondition(null); return; 
+                    unit.element.style.opacity = '0'; await battleDelay(300);
+                    unit.element.remove(); bState.units = bState.units.filter(u => u.id !== unit.id); if (bState.showThreat) renderThreat(); updatePuzzleState(); checkWinCondition(null); return; 
                 }
             } else if (t.type === 'altar') {
                 showFloatingHtml(unit.x, unit.y, `<div class="text-yellow-400 font-bold text-xl drop-shadow">祭壇啟動!</div>`);
-                await new Promise(res => setTimeout(res, 600)); await executeAltarEffect(t);
+                await battleDelay(600); await executeAltarEffect(t);
                 t.type = 'normal'; updateTerrainDOM(t);
                 if (unit.hp <= 0) return; // 生死由 executeAltarEffect 接管
             } else if (t.type === 'teleport') {
-                showFloatingHtml(unit.x, unit.y, `<div class="text-purple-400 font-bold">傳送!</div>`); await new Promise(res => setTimeout(res, 400));
+                showFloatingHtml(unit.x, unit.y, `<div class="text-purple-400 font-bold">傳送!</div>`); await battleDelay(400);
                 let nx = -1, ny = -1;
                 for(let r = 7; r >= 6; r--) {
                     let cols = [0,1,2,3,4,5].sort(() => Math.random() - 0.5);
                     for(let c of cols) { if(!getUnitAt(c, r)) { nx = c; ny = r; break; } }
                     if(nx !== -1) break;
                 }
-                if(nx !== -1) { unit.x = nx; unit.y = ny; renderUnits(); }
+if(nx!== -1) { unit.x = nx; unit.y = ny; renderUnits(); addBattleLog(`🌀 ${unit.name} 被傳送回後方`, unit.faction === FACTION_PLAYER? 'player': 'enemy');}
             } else if (t.type === 'slow') {
-                showFloatingHtml(unit.x, unit.y, `<div class="text-yellow-500 font-bold">遲緩</div>`); await new Promise(res => setTimeout(res, 200));
+                showFloatingHtml(unit.x, unit.y, `<div class="text-yellow-500 font-bold">遲緩</div>`); await battleDelay(200);
             }
             updatePuzzleState(); 
             if (unit.hp > 0 && bState.units.find(u => u.id === unit.id) && unit.faction === FACTION_PLAYER) { showAttackRangeOnly(unit); }
@@ -1351,11 +1531,11 @@
 
         async function handleMoveClick(x, y) {
             if (bState.phase !== 'MOVE_SELECTION' || !bState.selectedUnit) return;
-            const unit = bState.selectedUnit; clearHighlights(); bState.phase = 'ANIMATING'; 
-            unit.x = x; unit.y = y; renderUnits(); let t = getTerrainAt(x, y); updatePuzzleState();
+            const unit = bState.selectedUnit; clearHighlights(); bState.phase = 'ANIMATING';
+            unit.x = x; unit.y = y; unit.hasMoved = true; renderUnits(); let t = getTerrainAt(x, y); updatePuzzleState();
 
             if (t && (t.type === 'fog' || t.type === 'trap' || t.type === 'teleport' || t.type === 'slow' || t.type === 'escape' || t.type === 'altar')) {
-                await applyTileEffect(unit, t);
+                unit.moveLocked = true; await applyTileEffect(unit, t);
             } else if (t && t.type === TERRAIN_ESCAPE) {
                 checkWinCondition(unit, true); return;
             } else {
@@ -1376,17 +1556,20 @@
         }
 
         function executeSkill(attacker, defender) {
+            if (bState.battleOver || attacker.hp <= 0 || defender.hp <= 0) return;
+            const sess = bState.session;
             clearHighlights(); bState.phase = 'ANIMATING'; attacker.element.classList.add('anim-attack');
             const skill = attacker.skill; attacker.currentCd = skill.maxCd; const boosts = getArtifactBoosts();
             
             setTimeout(() => {
+                if (sess !== bState.session || bState.battleOver) return;
                 attacker.element.classList.remove('anim-attack');
                 let skillMult = (boosts.skillPower && attacker.faction === FACTION_PLAYER) ? 1.3 : 1.0;
 
                 if(skill.type === 'heal') {
                     let healAmt = Math.floor(attacker.atk * skill.power * skillMult); defender.hp = Math.min(defender.maxHp, defender.hp + healAmt);
                     if(defender.faction === FACTION_PLAYER) updateGlobalHeroHp(defender);
-                    showFloatingHtml(defender.x, defender.y, `<div class="text-heal">+${healAmt}</div>`); renderUnits(); setTimeout(() => endUnitAction(attacker), 600);
+                    showFloatingHtml(defender.x, defender.y, `<div class="text-heal">+${healAmt}</div>`); addBattleLog(`✨ ${attacker.name} 施放【${skill.name}】，${defender.name} 恢復 ${healAmt} HP（${defender.hp}/${defender.maxHp}）`, 'good'); renderUnits(); setTimeout(() => endUnitAction(attacker), 600 / bState.speed);
                 } else {
                     const { multiplier, counterCount, weakCount } = calculateDamageMultiplier(attacker, defender);
                     const baseDamage = Math.floor(attacker.atk * skill.power * skillMult); const finalDamage = Math.max(1, Math.floor(baseDamage * multiplier));
@@ -1399,15 +1582,19 @@
                         let heal = Math.floor(finalDamage * 0.5); attacker.hp = Math.min(attacker.maxHp, attacker.hp + heal); updateGlobalHeroHp(attacker);
                         showFloatingHtml(attacker.x, attacker.y, `<div class="text-heal">+${heal}</div>`);
                     }
-                    showFloatingHtml(defender.x, defender.y, floatHtml);
-                    renderUnits(); setTimeout(() => checkKill(attacker, defender), 400);
+showFloatingHtml(defender.x, defender.y, floatHtml);
+ addBattleLog(`✨ ${attacker.name} 施放【${skill.name}】命中 ${defender.name}，造成 ${finalDamage} 傷害${counterLabel(counterCount, weakCount)? '（' + counterLabel(counterCount, weakCount) + '）': ''}（HP ${Math.max(0, defender.hp)}/${defender.maxHp}）`, attacker.faction === FACTION_PLAYER? 'player': 'enemy');
+ renderUnits(); setTimeout(() => checkKill(attacker, defender), 400 / bState.speed);
                 }
-            }, 200);
+            }, 200 / bState.speed);
         }
 
         function executeAttack(attacker, defender) {
+            if (bState.battleOver || attacker.hp <= 0 || defender.hp <= 0) return;
+            const sess = bState.session;
             clearHighlights(); bState.phase = 'ANIMATING'; attacker.element.classList.add('anim-attack');
             setTimeout(() => {
+                if (sess !== bState.session || bState.battleOver) return;
                 attacker.element.classList.remove('anim-attack');
                 const { multiplier, counterCount, weakCount } = calculateDamageMultiplier(attacker, defender);
                 const variance = Math.floor(attacker.atk * 0.2); const baseDamage = attacker.atk + Math.floor(Math.random() * (variance * 2 + 1)) - variance;
@@ -1429,12 +1616,13 @@
 
                 if(boosts.thorns && defender.faction === FACTION_PLAYER && attacker.faction === FACTION_ENEMY && getDistance(attacker.x, attacker.y, defender.x, defender.y) === 1) {
                     let thornDmg = Math.floor(finalDamage * 0.3);
-                    if(thornDmg > 0) { attacker.hp -= thornDmg; showFloatingHtml(attacker.x, attacker.y, `<div class="text-dmg" style="font-size:1rem; color:#f6ad55">-${thornDmg}</div><div class="text-purple-300 text-[0.6rem]">反彈</div>`); }
+                    if(thornDmg > 0) { attacker.hp -= thornDmg; addBattleLog(`🦔 荊棘鎧甲反彈 ${thornDmg} 傷害給 ${attacker.name}`, 'good'); showFloatingHtml(attacker.x, attacker.y, `<div class="text-dmg" style="font-size:1rem; color:#f6ad55">-${thornDmg}</div><div class="text-purple-300 text-[0.6rem]">反彈</div>`); }
                 }
 
-                showFloatingHtml(defender.x, defender.y, floatHtml);
-                renderUnits(); setTimeout(() => checkKill(attacker, defender), 400);
-            }, 200);
+showFloatingHtml(defender.x, defender.y, floatHtml);
+ addBattleLog(`⚔️ ${attacker.name} 攻擊 ${defender.name}，造成 ${finalDamage} 傷害${counterLabel(counterCount, weakCount)? '（' + counterLabel(counterCount, weakCount) + '）': ''}（HP ${Math.max(0, defender.hp)}/${defender.maxHp}）`, attacker.faction === FACTION_PLAYER? 'player': 'enemy');
+ renderUnits(); setTimeout(() => checkKill(attacker, defender), 400 / bState.speed);
+            }, 200 / bState.speed);
         }
 
         function checkKill(attacker, defender) {
@@ -1445,11 +1633,11 @@
                     globalState.stats.bossKills[attacker.name] = (globalState.stats.bossKills[attacker.name] || 0) + 1;
                 }
                 attacker.element.style.opacity = '0'; attacker.element.style.transform = 'scale(0)';
-                setTimeout(() => { attacker.element.remove(); bState.units = bState.units.filter(u => u.id !== attacker.id); }, 300);
+                setTimeout(() => { attacker.element.remove(); bState.units = bState.units.filter(u => u.id !== attacker.id); if (bState.showThreat) renderThreat(); }, 300 / bState.speed);
             }
 
-            if (defender.hp <= 0) {
-                if (defender.isBoss && !defender.isTutor && !defender.isHiddenBoss) {
+ if (defender.hp <= 0) {
+if (defender.isBoss && !defender.isTutor && !defender.isHiddenBoss) {
                     globalState.stats.bossKills[defender.name] = (globalState.stats.bossKills[defender.name] || 0) + 1;
                 }
 
@@ -1459,12 +1647,12 @@
                     return;
                 }
 
-                defender.element.style.opacity = '0'; defender.element.style.transform = 'scale(0)';
+                addBattleLog(`💀 ${defender.name} 被擊敗`, defender.faction === FACTION_PLAYER ? 'enemy' : 'good'); defender.element.style.opacity = '0'; defender.element.style.transform = 'scale(0)';
                 setTimeout(() => {
                     if(defender.element) defender.element.remove();
-                    bState.units = bState.units.filter(u => u.id !== defender.id);
+                    bState.units = bState.units.filter(u => u.id !== defender.id); if (bState.showThreat) renderThreat();
                     updatePuzzleState(); checkWinCondition(attacker);
-                }, 300);
+                }, 300 / bState.speed);
             } else if (attacker && attacker.hp > 0) { endUnitAction(attacker); } 
             else { checkWinCondition(null); }
         }
@@ -1486,16 +1674,19 @@
 
         // ==================== 強化勝利與情報同步寫入邏輯 ====================
         function checkWinCondition(lastAttacker, forceWin = false) {
+            if (bState.battleOver) return;
             let mode = globalState.currentLevelData.mode; let isBoss = globalState.currentLevelData.isBossLevel;
-            let pCount = bState.units.filter(u => u.faction === FACTION_PLAYER).length; let eCount = bState.units.filter(u => u.faction === FACTION_ENEMY).length;
+            let pCount = bState.units.filter(u => u.faction === FACTION_PLAYER && u.hp > 0).length; let eCount = bState.units.filter(u => u.faction === FACTION_ENEMY && u.hp > 0).length;
 
             let isClear = false;
             if (forceWin) isClear = true; else if (mode === MODE_NORMAL && eCount === 0) isClear = true; else if (isBoss && eCount === 0) isClear = true;
 
             if (pCount === 0) {
+                bState.battleOver = true;
                 globalState.stats.teamWipes = (globalState.stats.teamWipes || 0) + 1; // 記錄全滅
                 showBattleResult("戰鬥失敗", "全軍覆沒，撤退回城鎮...", "text-red-500", false);
             } else if (isClear) {
+                bState.battleOver = true;
                 let duration = Math.floor((Date.now() - bState.startTime) / 1000);
                 let tMode = isBoss ? 'BOSS' : mode;
                 
@@ -1509,14 +1700,17 @@
                 }
 
                 if (mode === MODE_ESCAPE) globalState.stats.successfulEscapes = (globalState.stats.successfulEscapes || 0) + 1;
+                const goldReward = isBoss ? 90 + globalState.currentLevel * 3 : (mode === MODE_NORMAL ? 40 + globalState.currentLevel * 3 : 35 + globalState.currentLevel * 3);
+                globalState.gold += goldReward;
 
                 let tInfo = globalState.currentLevelData.tutorInfo; let desc = "成功肅清了該區域的敵人！";
                 if (mode === MODE_ESCAPE) desc = "成功抵達撤退點，脫離險境！";
                 if (mode === MODE_PUZZLE) desc = "機關解鎖，戰勝守衛，全隊成功抵達撤退點！";
                 if (mode === MODE_FOG) desc = "成功尋得撤退點，全隊安全脫離濃霧！";
+                desc += `<br>🪙 獲得 ${goldReward} 金幣（持有 ${globalState.gold}）`;
                 
                 if (isBoss) {
-                    desc = "擊敗首領！全體英雄最大生命 +2，攻擊力 +1！"; heroRuntime.forEach(h => { h.maxHp += 2; h.hp += 2; h.atk += 1; });
+                    desc += "<br>擊敗首領！全體英雄最大生命 +2，攻擊力 +1！"; heroRuntime.forEach(h => { h.maxHp += 2; h.hp += 2; h.atk += 1; });
                     
                     if (globalState.currentLevelData.hiddenBossId) {
                         let hId = globalState.currentLevelData.hiddenBossId;
@@ -1531,7 +1725,7 @@
                             let h = heroRuntime.find(x => x.id === hid);
                             if (h && h.baseType === tInfo.baseType && h.tier === (tInfo.targetTier - 1)) {
                                 h.tier = tInfo.targetTier; h.type = classNames[h.baseType][h.tier]; h.maxHp += 5 * tInfo.targetTier; h.hp += 5 * tInfo.targetTier; h.atk += 2 * tInfo.targetTier; 
-                                if (h.tier === 2) h.skill.power += 0.5; if (h.tier === 3) h.skill.power += 1.0; 
+                                h.skill = skillForTier(h, h.tier); 
                                 desc += `<br><br>🎉 <span class="text-blue-300 font-bold">${h.name}</span> 通過了指導，轉職為 <span class="text-yellow-400 font-bold">${h.type}</span>！`; promoted = true;
                             }
                         });
@@ -1545,15 +1739,22 @@
                 }
                 
                 try {
+                    const wasHiddenBoss = !!globalState.currentLevelData.hiddenBossId;
                     globalState.currentLevel++; globalState.currentLevelData = generateRandomLevel(globalState.currentLevel);
-                    
-                    if (isBoss && !tInfo && !globalState.currentLevelData.hiddenBossId) { 
+                    if (isBoss && !tInfo && !wasHiddenBoss) { 
                         let newArt = artifactPool[Math.floor(Math.random() * artifactPool.length)];
                         
                         globalState.stats.artifactsCount[newArt.id] = (globalState.stats.artifactsCount[newArt.id] || 0) + 1; // 記錄數量
-                        document.getElementById('battle-result-artifact').innerHTML = `獲得神器: ${newArt.icon} ${newArt.name}`; document.getElementById('battle-result-artifact').classList.remove('hidden');
-                        
-                        if (!globalState.artifacts.includes(newArt.id)) {
+                        const isDuplicateArt = globalState.artifacts.includes(newArt.id);
+                        if (isDuplicateArt) {
+                            globalState.gold += 100;
+                            heroRuntime.forEach(h => { h.hp = Math.min(h.maxHp, h.hp + Math.ceil(h.maxHp * 0.2)); });
+                            document.getElementById('battle-result-artifact').innerHTML = `重複神器 ${newArt.icon} ${newArt.name} 轉換：🪙+100、全隊恢復 20% HP`;
+                        } else {
+                            document.getElementById('battle-result-artifact').innerHTML = `獲得神器: ${newArt.icon} ${newArt.name}`;
+                        }
+                        document.getElementById('battle-result-artifact').classList.remove('hidden');
+                        if (!isDuplicateArt) {
                             globalState.artifacts.push(newArt.id);
                             if (newArt.id === 'a3') heroRuntime.forEach(h => { h.maxHp += 5; h.hp += 5; }); if (newArt.id === 'a4') heroRuntime.forEach(h => { h.atk += 2; });
                             if (newArt.id === 'a6') heroRuntime.forEach(h => { h.maxHp += 10; h.hp += 10; }); if (newArt.id === 'a7') heroRuntime.forEach(h => { h.atk += 4; });
@@ -1572,8 +1773,9 @@
             } else { if (lastAttacker && lastAttacker.hp > 0) endUnitAction(lastAttacker); }
         }
 
-        function showBattleResult(title, desc, titleClass, isWin) {
-            bState.phase = 'ANIMATING'; document.getElementById('battle-result-title').innerText = title; document.getElementById('battle-result-title').className = `text-5xl font-bold mb-4 ${titleClass} drop-shadow-lg`;
+ function showBattleResult(title, desc, titleClass, isWin) {
+addBattleLog(`${isWin? '🏆': '🏳️'} ${title}`, isWin? 'good': 'enemy');
+bState.phase = 'ANIMATING'; document.getElementById('battle-result-title').innerText = title; document.getElementById('battle-result-title').className = `text-5xl font-bold mb-4 ${titleClass} drop-shadow-lg`;
             document.getElementById('battle-result-desc').innerHTML = desc;
             if (!isWin) { 
                 globalState.currentLevelData = generateRandomLevel(globalState.currentLevel); saveGame();
@@ -1584,29 +1786,31 @@
 
         function returnToTown() {
             bState.units.filter(u => u.faction === FACTION_PLAYER).forEach(u => { let h = heroRuntime.find(x => x.id === u.id); if (h) { h.hp = Math.max(1, u.hp); h.currentCd = Math.max(0, u.currentCd - 1); } });
-            switchScreen('screen-town');
+            saveGame(); switchScreen('screen-town');
         }
 
         function endPlayerTurn() {
             if (bState.currentTurn !== FACTION_PLAYER) return;
             bState.currentTurn = FACTION_ENEMY; bState.selectedUnit = null; bState.phase = 'IDLE'; clearHighlights(); updateUI();
-            if(globalState.currentLevelData.mode === MODE_FOG) { setTimeout(startPlayerTurn, 300); return; }
+            if(globalState.currentLevelData.mode === MODE_FOG) { const sess = bState.session; setTimeout(() => { if (sess === bState.session && !bState.battleOver) startPlayerTurn(); }, 300 / bState.speed); return; }
             document.getElementById('turn-indicator').innerText = "回合: 敵方階段"; document.getElementById('turn-indicator').className = "text-[0.65rem] text-red-400 font-bold leading-tight truncate";
-            showToast("敵軍行動"); bState.units.filter(u => u.faction === FACTION_ENEMY).forEach(u => u.hasActed = false); renderUnits(); setTimeout(executeEnemyTurn, 1000);
+            showToast("敵軍行動"); addBattleLog(`🔴 第 ${bState.turnCount} 回合 · 敵方階段`, 'enemy'); bState.units.filter(u => u.faction === FACTION_ENEMY).forEach(u => u.hasActed = false); renderUnits(); const sess = bState.session; setTimeout(() => { if (sess === bState.session && !bState.battleOver) executeEnemyTurn(); }, 1000 / bState.speed);
         }
 
-        function startPlayerTurn() {
-            bState.currentTurn = FACTION_PLAYER; document.getElementById('turn-indicator').innerText = "回合: 玩家階段"; document.getElementById('turn-indicator').className = "text-[0.65rem] text-blue-300 font-bold leading-tight truncate";
-            showToast("你的回合");
+ function startPlayerTurn() {
+bState.turnCount++;
+bState.currentTurn = FACTION_PLAYER; document.getElementById('turn-indicator').innerText = "回合: 玩家階段"; document.getElementById('turn-indicator').className = "text-[0.65rem] text-blue-300 font-bold leading-tight truncate";
+            showToast("你的回合"); addBattleLog(`🔵 第 ${bState.turnCount} 回合 · 玩家階段`, 'player'); setPreviewText("選取英雄後，紅格數字為預估傷害");
             let hasRegen = globalState.artifacts.includes('a11');
             bState.units.filter(u => u.faction === FACTION_PLAYER).forEach(u => {
-                u.hasActed = false; if(u.currentCd > 0) u.currentCd--; 
+                u.hasActed = false; u.hasMoved = false; u.moveLocked = false; u.originalX = undefined; u.originalY = undefined; if(u.currentCd > 0) u.currentCd--; 
                 if (hasRegen && u.hp < u.maxHp) { u.hp = Math.min(u.maxHp, u.hp + 2); updateGlobalHeroHp(u); showFloatingHtml(u.x, u.y, `<div class="text-heal">+2</div>`); }
             });
             renderUnits();
         }
 
         async function executeEnemyTurn() {
+            const sess = bState.session;
             let mode = globalState.currentLevelData.mode; let weather = globalState.currentLevelData.weather;
             if (mode === MODE_ESCAPE) {
                 let enemies = bState.units.filter(u => u.faction === FACTION_ENEMY);
@@ -1617,7 +1821,7 @@
                         let spawnPos = emptySpawnPoints[Math.floor(Math.random() * emptySpawnPoints.length)]; let enemyDef = enemyPool[Math.floor(Math.random() * enemyPool.length)]; let levelNum = globalState.currentLevel;
                         let eMove = enemyDef.moveRange || 2; if (weather && weather.name === '洪水') eMove = 1; else if (weather && weather.name === '暴雨') eMove = Math.max(1, eMove - 1);
                         let newEnemy = { id: `e_spawn_${Date.now()}`, ...enemyDef, faction: FACTION_ENEMY, x: spawnPos.x, y: spawnPos.y, maxHp: enemyDef.maxHp + levelNum, hp: enemyDef.maxHp + levelNum, atk: enemyDef.atk + Math.floor(levelNum*0.3), moveRange: eMove, hasActed: false, element: null };
-                        bState.units.push(newEnemy); renderUnits(); showFloatingHtml(spawnPos.x, spawnPos.y, `<div class="text-red-500 font-bold text-sm">增援!</div>`); await new Promise(r => setTimeout(r, 600));
+                        bState.units.push(newEnemy); renderUnits(); showFloatingHtml(spawnPos.x, spawnPos.y, `<div class="text-red-500 font-bold text-sm">增援!</div>`); addBattleLog(`🚨 敵軍增援：${newEnemy.name} 抵達戰場`, 'enemy'); await battleDelay(600);
                     }
                 }
             }
@@ -1626,7 +1830,8 @@
             if (enemies.length === 0) { await executeWeatherTurn(); return; } 
 
             for (let i = 0; i < enemies.length; i++) {
-                if (bState.units.filter(u => u.faction === FACTION_PLAYER).length === 0) break; 
+                if (sess !== bState.session || bState.battleOver) return;
+                if (bState.units.filter(u => u.faction === FACTION_PLAYER && u.hp > 0).length === 0) break; 
                 let enemy = enemies[i]; if (enemy.hp <= 0) continue; bState.selectedUnit = enemy; updateUI(); let players = bState.units.filter(u => u.faction === FACTION_PLAYER);
                 let targetPlayer = null; let highestScore = -999;
                 players.forEach(p => {
@@ -1635,27 +1840,32 @@
                     if (score > highestScore) { highestScore = score; targetPlayer = p; }
                 });
 
-                if(!targetPlayer) { enemy.hasActed = true; renderUnits(); await new Promise(r => setTimeout(r, 300)); continue; }
+                if(!targetPlayer) { // 視線被擋時仍朝最近的玩家移動，避免原地發呆
+                    players.forEach(p => { let d = getDistance(enemy.x, enemy.y, p.x, p.y); if (!targetPlayer || d < getDistance(enemy.x, enemy.y, targetPlayer.x, targetPlayer.y)) targetPlayer = p; });
+                    if (!targetPlayer) { enemy.hasActed = true; renderUnits(); await battleDelay(300); continue; }
+                }
 
                 let moveCells = getMovableCells(enemy); let bestCell = {x: enemy.x, y: enemy.y}; let minDist = getDistance(enemy.x, enemy.y, targetPlayer.x, targetPlayer.y);
                 let needMove = minDist > enemy.atkRange || !hasLineOfSight(enemy.x, enemy.y, targetPlayer.x, targetPlayer.y);
-                if (needMove) { moveCells.forEach(cell => { let d = getDistance(cell.x, cell.y, targetPlayer.x, targetPlayer.y); if (d < minDist || (d <= enemy.atkRange && hasLineOfSight(cell.x, cell.y, targetPlayer.x, targetPlayer.y))) { minDist = d; bestCell = cell; } }); }
+                if (needMove) { let bestScore = Infinity; moveCells.forEach(cell => { let d = getDistance(cell.x, cell.y, targetPlayer.x, targetPlayer.y); let canAttack = d <= enemy.atkRange && hasLineOfSight(cell.x, cell.y, targetPlayer.x, targetPlayer.y); let t = getTerrainAt(cell.x, cell.y); let score = (canAttack ? 0 : 1000) + Math.abs(d - enemy.atkRange) * 10 + d - (t && t.type === TERRAIN_MOUNTAIN ? 3 : 0) - (t && t.type === TERRAIN_BUSH ? 2 : 0); if (score < bestScore) { bestScore = score; bestCell = cell; } }); }
 
                 if (needMove && (bestCell.x !== enemy.x || bestCell.y !== enemy.y)) { 
-                    enemy.x = bestCell.x; enemy.y = bestCell.y; let t = getTerrainAt(enemy.x, enemy.y); updatePuzzleState(); renderUnits(); await new Promise(r => setTimeout(r, 600)); 
+                    enemy.x = bestCell.x; enemy.y = bestCell.y; let t = getTerrainAt(enemy.x, enemy.y); updatePuzzleState(); renderUnits(); await battleDelay(600); 
                     if (t && ['fog', 'trap', 'teleport', 'slow', 'altar'].includes(t.type)) { await applyTileEffect(enemy, t); if (enemy.hp <= 0) continue; }
                 }
 
                 let possibleTargets = getAttackableTargets(enemy);
                 if (possibleTargets.length > 0) {
-                    possibleTargets.sort((a, b) => calculateDamageMultiplier(enemy, b).multiplier - calculateDamageMultiplier(enemy, a).multiplier); executeAttack(enemy, possibleTargets[0]); await new Promise(r => setTimeout(r, 1200)); 
-                } else { enemy.hasActed = true; renderUnits(); await new Promise(r => setTimeout(r, 300)); }
+                    possibleTargets.sort((a, b) => calculateDamageMultiplier(enemy, b).multiplier - calculateDamageMultiplier(enemy, a).multiplier); executeAttack(enemy, possibleTargets[0]); await battleDelay(1200); 
+                } else { enemy.hasActed = true; renderUnits(); await battleDelay(300); }
             }
-            if (bState.units.filter(u => u.faction === FACTION_PLAYER).length > 0) { await executeWeatherTurn(); }
+            if (sess === bState.session && !bState.battleOver && bState.units.filter(u => u.faction === FACTION_PLAYER && u.hp > 0).length > 0) { await executeWeatherTurn(); }
         }
 
         // ==================== 氣候回合處理 ====================
         async function executeWeatherTurn() {
+            const sess = bState.session;
+            if (bState.battleOver) return;
             let weather = globalState.currentLevelData.weather;
             if (!weather || weather.name === '晴朗' || weather.name === '暴雨') { startPlayerTurn(); return; }
 
@@ -1672,20 +1882,20 @@
                 let dmg = Math.max(1, Math.floor(target.maxHp * 0.15));
                 target.hp -= dmg; if(target.faction === FACTION_PLAYER) updateGlobalHeroHp(target);
                 target.element.classList.add('anim-damage');
-                showFloatingHtml(target.x, target.y, `<div class="text-dmg">-${dmg}</div><div class="text-blue-200 text-sm drop-shadow">冰雹</div>`);
-                await new Promise(r => setTimeout(r, 500));
+                showFloatingHtml(target.x, target.y, `<div class="text-dmg">-${dmg}</div><div class="text-blue-200 text-sm drop-shadow">冰雹</div>`); addBattleLog(`🌨️ 冰雹砸中 ${target.name}，造成 ${dmg} 傷害`, target.faction === FACTION_PLAYER? 'enemy': 'good');
+                await battleDelay(500);
                 target.element.classList.remove('anim-damage');
                 if (target.hp <= 0) {
                     if (!tryRevive(target)) {
-                        target.element.style.opacity = '0'; await new Promise(r => setTimeout(r, 300));
-                        target.element.remove(); bState.units = bState.units.filter(u => u.id !== target.id); updatePuzzleState();
+                        target.element.style.opacity = '0'; await battleDelay(300);
+                        target.element.remove(); bState.units = bState.units.filter(u => u.id !== target.id); if (bState.showThreat) renderThreat(); updatePuzzleState();
                     }
                 }
             }
 
             // 2. 隨機產生異象實體 (50%機率)
             let spawnType = null;
-            if (Math.random() < 0.5) {
+            if (Math.random() < 0.5 && bState.units.filter(u => u.faction === 'environment').length < 2) {
                 if (weather.name === '雷雨') spawnType = { name: '閃電', icon: '⚡️', move: 2, effect: 'shock' };
                 if (weather.name === '狂風') spawnType = { name: '龍捲風', icon: '🌪️', move: 3, effect: 'push' };
                 if (weather.name === '乾旱') spawnType = { name: '火焰', icon: '🔥', move: 1, effect: 'burn' };
@@ -1703,14 +1913,15 @@
                     let spot = emptySpots[Math.floor(Math.random() * emptySpots.length)];
                     let newEntity = { id: `env_${Date.now()}`, name: spawnType.name, race: '自然', classType: '環境', type: '環境', icon: spawnType.icon, maxHp: 999, hp: 999, atk: 0, moveRange: spawnType.move, atkRange: 1, faction: 'environment', x: spot.x, y: spot.y, effect: spawnType.effect, hasActed: false, element: null };
                     bState.units.push(newEntity); renderUnits();
-                    showFloatingHtml(spot.x, spot.y, `<div class="text-white font-bold text-sm drop-shadow">氣候異象</div>`);
-                    await new Promise(r => setTimeout(r, 400));
+                    showFloatingHtml(spot.x, spot.y, `<div class="text-white font-bold text-sm drop-shadow">氣候異象</div>`); addBattleLog(`☁️ 氣候異象出現：${spawnType.icon} ${spawnType.name}`);
+                    await battleDelay(400);
                 }
             }
 
             // 3. 移動並觸發異象
             let envUnits = bState.units.filter(u => u.faction === 'environment');
             for (let env of envUnits) {
+                if (sess !== bState.session || bState.battleOver) return;
                 let currentTargets = bState.units.filter(u => u.faction === FACTION_PLAYER || u.faction === FACTION_ENEMY);
                 if (currentTargets.length === 0) continue;
 
@@ -1721,19 +1932,19 @@
                     if (minDist > 1) {
                         let moveCells = getMovableCells(env); let bestCell = {x: env.x, y: env.y}; let bestDist = minDist;
                         moveCells.forEach(cell => { let d = getDistance(cell.x, cell.y, nearestTarget.x, nearestTarget.y); if (d < bestDist) { bestDist = d; bestCell = cell; } });
-                        env.x = bestCell.x; env.y = bestCell.y; renderUnits(); await new Promise(r => setTimeout(r, 300));
+                        env.x = bestCell.x; env.y = bestCell.y; renderUnits(); await battleDelay(300);
                         minDist = getDistance(env.x, env.y, nearestTarget.x, nearestTarget.y);
                     }
 
                     if (minDist <= 1) {
-                        env.element.classList.add('anim-attack'); await new Promise(r => setTimeout(r, 200)); env.element.classList.remove('anim-attack');
+                        env.element.classList.add('anim-attack'); await battleDelay(200); env.element.classList.remove('anim-attack');
                         
                         if (env.effect === 'shock') {
                             let dmg = Math.max(1, Math.floor(nearestTarget.maxHp * 0.2)); nearestTarget.hp -= dmg;
-                            showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-dmg">-${dmg}</div><div class="text-yellow-300 text-sm drop-shadow">電擊</div>`);
+                            showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-dmg">-${dmg}</div><div class="text-yellow-300 text-sm drop-shadow">電擊</div>`); addBattleLog(`⚡️ 閃電擊中 ${nearestTarget.name}，造成 ${dmg} 傷害`, nearestTarget.faction === FACTION_PLAYER? 'enemy': 'good');
                         } else if (env.effect === 'burn') {
                             let dmg = Math.max(1, Math.floor(nearestTarget.maxHp * 0.15)); nearestTarget.hp -= dmg;
-                            showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-dmg">-${dmg}</div><div class="text-red-400 text-sm drop-shadow">燒傷</div>`);
+                            showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-dmg">-${dmg}</div><div class="text-red-400 text-sm drop-shadow">燒傷</div>`); addBattleLog(`🔥 火焰燒傷 ${nearestTarget.name}，造成 ${dmg} 傷害`, nearestTarget.faction === FACTION_PLAYER? 'enemy': 'good');
                         } else if (env.effect === 'push') {
                             let dx = nearestTarget.x - env.x; let dy = nearestTarget.y - env.y;
                             if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0;
@@ -1741,36 +1952,39 @@
                             if(dx===0 && dy===0) dx=1; 
                             let nx = nearestTarget.x + dx; let ny = nearestTarget.y + dy;
                             if (nx>=0 && nx<COLS && ny>=0 && ny<ROWS && !getUnitAt(nx, ny)) {
-                                nearestTarget.x = nx; nearestTarget.y = ny; showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-white font-bold drop-shadow">吹飛!</div>`);
+                                nearestTarget.x = nx; nearestTarget.y = ny; showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-white font-bold drop-shadow">吹飛!</div>`); addBattleLog(`🌪️ 龍捲風把 ${nearestTarget.name} 吹飛一格`);
                             } else showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-gray-400 font-bold drop-shadow">抵抗位移</div>`);
                         } else if (env.effect === 'teleport') {
                             let emptySpots = [];
                             for(let x=0; x<COLS; x++) { for(let y=0; y<ROWS; y++) { if(!getUnitAt(x,y)) emptySpots.push({x,y}); } }
                             if(emptySpots.length > 0) {
                                 let spot = emptySpots[Math.floor(Math.random() * emptySpots.length)];
-                                nearestTarget.x = spot.x; nearestTarget.y = spot.y; showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-purple-400 font-bold drop-shadow">漩渦傳送!</div>`);
+                                nearestTarget.x = spot.x; nearestTarget.y = spot.y; showFloatingHtml(nearestTarget.x, nearestTarget.y, `<div class="text-purple-400 font-bold drop-shadow">漩渦傳送!</div>`); addBattleLog(`🌀 漩渦把 ${nearestTarget.name} 傳送到隨機位置`);
                             }
                         }
 
                         if (['shock', 'burn'].includes(env.effect)) {
                             if(nearestTarget.faction === FACTION_PLAYER) updateGlobalHeroHp(nearestTarget);
-                            nearestTarget.element.classList.add('anim-damage'); await new Promise(r => setTimeout(r, 400)); nearestTarget.element.classList.remove('anim-damage');
+                            nearestTarget.element.classList.add('anim-damage'); await battleDelay(400); nearestTarget.element.classList.remove('anim-damage');
                             if(nearestTarget.hp <= 0) {
                                 if (!tryRevive(nearestTarget)) {
-                                    nearestTarget.element.style.opacity = '0'; await new Promise(r => setTimeout(r, 300));
-                                    nearestTarget.element.remove(); bState.units = bState.units.filter(u => u.id !== nearestTarget.id);
+                                    nearestTarget.element.style.opacity = '0'; await battleDelay(300);
+                                    nearestTarget.element.remove(); bState.units = bState.units.filter(u => u.id !== nearestTarget.id); if (bState.showThreat) renderThreat();
                                 }
                             }
-                        } else { renderUnits(); await new Promise(r => setTimeout(r, 400)); }
+                        } else { renderUnits(); await battleDelay(400); }
 
-                        env.element.style.opacity = '0'; await new Promise(r => setTimeout(r, 300)); env.element.remove(); bState.units = bState.units.filter(u => u.id !== env.id); updatePuzzleState();
+                        env.element.style.opacity = '0'; await battleDelay(300); env.element.remove(); bState.units = bState.units.filter(u => u.id !== env.id); updatePuzzleState();
                     }
                 }
             }
 
-            let alivePlayers = bState.units.filter(u => u.faction === FACTION_PLAYER).length;
-            let aliveEnemies = bState.units.filter(u => u.faction === FACTION_ENEMY).length;
-            if (alivePlayers === 0 || (globalState.currentLevelData.mode === MODE_NORMAL && aliveEnemies === 0)) checkWinCondition(null);
+            if (sess !== bState.session || bState.battleOver) return;
+            let alivePlayers = bState.units.filter(u => u.faction === FACTION_PLAYER && u.hp > 0).length;
+            let aliveEnemies = bState.units.filter(u => u.faction === FACTION_ENEMY && u.hp > 0).length;
+            let escaped = bState.units.some(u => u.faction === FACTION_PLAYER && u.hp > 0 && getTerrainAt(u.x, u.y)?.type === TERRAIN_ESCAPE);
+            if (escaped) checkWinCondition(null, true);
+            else if (alivePlayers === 0 || ((globalState.currentLevelData.mode === MODE_NORMAL || globalState.currentLevelData.isBossLevel) && aliveEnemies === 0)) checkWinCondition(null);
             else startPlayerTurn();
         }
 
@@ -1782,9 +1996,10 @@
                 const u = bState.selectedUnit;
                 
                 // 只要角色有紀錄原點，不論在哪個階段取消，都會退回原本的位置。
-                if (u && u.originalX !== undefined && u.originalY !== undefined) {
+                if (u && !u.moveLocked && u.originalX !== undefined && u.originalY !== undefined) {
                     u.x = u.originalX;
                     u.y = u.originalY;
+                    u.hasMoved = false;
                     renderUnits();
                     
                     // 如果角色離開了機關陣法，需同步還原機關的封印狀態
@@ -1802,7 +2017,12 @@
         document.getElementById('end-turn-btn').addEventListener('click', () => { if (bState.currentTurn === FACTION_PLAYER && bState.phase !== 'ANIMATING') endPlayerTurn(); });
         document.getElementById('btn-skill').addEventListener('click', handleSkillClick);
 
-        window.onload = () => { loadGame(); switchScreen('screen-town'); };
+        function syncAppHeight() { const h = window.visualViewport ? window.visualViewport.height : window.innerHeight; document.documentElement.style.setProperty('--app-h', h + 'px'); }
+        if (window.visualViewport) { window.visualViewport.addEventListener('resize', syncAppHeight); window.visualViewport.addEventListener('scroll', syncAppHeight); }
+        window.addEventListener('resize', syncAppHeight); syncAppHeight();
+        document.addEventListener('gesturestart', e => e.preventDefault());
+        document.addEventListener('dblclick', e => e.preventDefault());
+        window.onload = () => { syncAppHeight(); loadGame(); setBattleSpeed(bState.speed); switchScreen('screen-town'); };
     </script>
 </body>
 </html>
