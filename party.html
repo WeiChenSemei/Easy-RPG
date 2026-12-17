@@ -253,7 +253,7 @@ function renderTown(){
     {label:'⚔️ 任務地城',fn:showDungeons},{label:'🗺️ 迷宮探索',sub:'7×7・20回合找寶箱',fn:startMaze},{label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},
     {label:'🛒 商店',fn:showShop},{label:'🏨 旅店',sub:'50G 全回復',fn:inn},
     {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'Lv25 挑戰封印者',fn:startSeal},{label:'🏰 公會',fn:showGuild},{label:'🏠 Home 據點',fn:showHome},{label:'📋 角色狀態',fn:showStatus},
-    {label:'🏆 排名榜',fn:showRanking},{label:'🎖️ 稱號／成就',fn:showTitles},{label:'🔄 交換廣場',sub:'NPC 每日交換',fn:showExchange},{label:'🔨 拍賣場',sub:'每日競標稀有品',fn:showAuction},{label:'🎰 賭場',sub:'Hi-Lo／印第安撲克',fn:showCasino},{label:'🐾 怪物農場',sub:'培養結交怪物',fn:showFarm},{label:'🍺 帕蒂酒吧',sub:'聽傳聞',fn:showBar},{label:'🏅 獎牌王宮殿',sub:'獎牌換寶物',fn:showMedalKing},{label:'🎟️ 抽獎屋',sub:'抽獎券抽獎',fn:showTombola},{label:'📖 怪物圖鑑',fn:showDex},{label:'💾 存檔碼',fn:showSaveCode},
+    {label:'🏆 排名榜',fn:showRanking},{label:'🎖️ 稱號／成就',fn:showTitles},{label:'🔄 交換廣場',sub:'NPC 每日交換',fn:showExchange},{label:'🔨 拍賣場',sub:'每日競標稀有品',fn:showAuction},{label:'🎰 賭場',sub:'Hi-Lo／印第安撲克',fn:showCasino},{label:'🐾 怪物農場',sub:'培養結交怪物',fn:showFarm},{label:'🍺 帕蒂酒吧',sub:'聽傳聞',fn:showBar},{label:'🏅 獎牌王宮殿',sub:'獎牌換寶物',fn:showMedalKing},{label:'🎟️ 抽獎屋',sub:'抽獎券抽獎',fn:showTombola},{label:'⚔️ 挑戰任務',sub:'特殊規則戰',fn:showChallenges},{label:'📖 怪物圖鑑',fn:showDex},{label:'💾 存檔碼',fn:showSaveCode},
     {label:(S.autoBattle?'🤖 自動戰鬥：開':'🤖 自動戰鬥：關'),wide:true,fn:()=>{S.autoBattle=!S.autoBattle;log('自動戰鬥 '+(S.autoBattle?'開啟':'關閉')+'。','sys');save();renderTown();}},
   ]);
 }
@@ -665,7 +665,7 @@ function checkBattleEnd(){
     if((D&&D.dungeon&&D.floor>=D.dungeon.floors)||Math.random()<0.12){S.medals=(S.medals||0)+1;log('🏅 掉落小獎牌 ×1！','sys');}
     if(Math.random()<0.08){S.tickets=(S.tickets||0)+1;log('🎟️ 掉落抽獎券 ×1！','sys');}
     gainExp(exp);
-    if(isBoss&&!D.arena&&!D.guildBattle&&!D.seal){
+    if(isBoss&&!D.arena&&!D.guildBattle&&!D.seal&&!D.challenge){
       S.fatigue[d.n]=(S.fatigue[d.n]||0)+1;
       Object.keys(S.fatigue).forEach(k=>{if(k!==d.n)S.fatigue[k]=Math.max(0,S.fatigue[k]-1);});
       if(Math.random()<0.75){
@@ -697,6 +697,7 @@ function checkBattleEnd(){
     if(S.guild)S.guild.points+=isBoss?30:10;
     if(D.seal){S.sealWins=(S.sealWins||0)+1;if(S.guild)S.guild.points+=100;log(`🔮 封印戰勝利！累計 ${S.sealWins} 勝。`,'sys');D=null;save();setTimeout(renderTown,900);}
     else if(D.guildBattle){S.guild.wins++;S.guild.points+=80;log(`🏰 公會戰勝利！公會點數 +80。`,'sys');D=null;save();setTimeout(renderTown,900);}
+    else if(D.challenge){S.challengeWins=(S.challengeWins||0)+1;S.challengeCleared=S.challengeCleared||{};S.challengeCleared[D.challenge]=true;log(`⚔️ 挑戰通關！累計 ${S.challengeWins} 次。`,'sys');challengeReward(D.challenge);D=null;save();setTimeout(renderTown,900);}
     else if(D.arena){S.arenaWins=(S.arenaWins||0)+1;log(`🏆 競技場勝利！累計 ${S.arenaWins} 勝。`,'sys');D=null;save();setTimeout(renderTown,900);}
     else if(isBoss){S.quests++;log(`🏆 完成任務：${d.n}！`,'sys');D=null;save();setTimeout(renderTown,900);}
     else if(D.maze){const wasBoss=D.mazeBoss;const mazeDiff=D.mazeDiff||'normal';if(wasBoss)S.mazeBossWins=(S.mazeBossWins||0)+1;D=null;
@@ -942,7 +943,10 @@ const TITLES=[
 {id:'t_farm2',n:'怪物摯友',desc:'任一怪物親密度 Lv.5',val:()=>Math.max(0,...Object.values(S.farm||{}).map(f=>f.lv||0)),goal:5},
 {id:'t_bar',n:'酒吧常客',desc:'造訪酒吧 10 次',val:()=>S.barVisits||0,goal:10},
 {id:'t_medal',n:'獎牌收藏家',desc:'向獎牌王兌換 5 次',val:()=>S.medalExchanges||0,goal:5},
-{id:'t_tombola',n:'抽獎達人',desc:'抽獎 30 次',val:()=>S.tombolaDraws||0,goal:30}];
+{id:'t_tombola',n:'抽獎達人',desc:'抽獎 30 次',val:()=>S.tombolaDraws||0,goal:30},
+{id:'t_chal1',n:'挑戰者',desc:'挑戰任務通關 1 次',val:()=>S.challengeWins||0,goal:1},
+{id:'t_chalall',n:'全制霸',desc:'四種挑戰全部通關',val:()=>Object.keys(S.challengeCleared||{}).length,goal:4},
+{id:'t_chal10',n:'挑戰傳奇',desc:'挑戰任務通關 10 次',val:()=>S.challengeWins||0,goal:10}];
 function titleById(id){return TITLES.find(t=>t.id===id);}
 function showTitles(){
   const unlocked=TITLES.filter(t=>t.val()>=t.goal).length;
@@ -1225,6 +1229,35 @@ function drawTombola10(){
   const res=Array.from({length:10},tombolaOnce);
   log('🎟️ 十連抽完成！','sys');save();renderParty();
   showSheet(`<h2>🎟️ 十連抽結果</h2><div style="font-size:14px;margin-bottom:9px">${res.map(r=>`<div>${r}</div>`).join('')}</div><button onclick="showTombola()">返回抽獎屋</button>`);
+}
+// ===== 挑戰任務 =====
+const CHALLENGES=[
+ {id:'sheep',n:'🐑 憤怒綿羊農場',desc:'6 隻綿羊一擁而上，血少但數量驚人',reward:'獎牌 ×3＋抽獎券 ×2',
+  foes:lv=>Array.from({length:6},(_,i)=>({name:'憤怒綿羊'+(i+1),emo:'🐑',hp:Math.round(40+lv*6),maxHp:Math.round(40+lv*6),atk:Math.round(8+lv*1.2),def:2,agi:10,poison:0,stun:0}))},
+ {id:'death',n:'💀 即死賭局',desc:'敵人血薄攻高，拚先手秒殺',reward:'獎牌 ×5＋金幣 3000G',
+  foes:lv=>Array.from({length:3},(_,i)=>({name:'賭命死神'+(i+1),emo:'💀',hp:Math.round(60+lv*5),maxHp:Math.round(60+lv*5),atk:Math.round(30+lv*3.2),def:5,agi:25,poison:0,stun:0}))},
+ {id:'fort',n:'🏰 鐵壁要塞',desc:'超高防禦的守衛，普通攻擊幾乎無效，用技能突破',reward:'獎牌 ×5＋隨機種子',
+  foes:lv=>Array.from({length:2},(_,i)=>({name:'鐵壁守衛'+(i+1),emo:'🛡️',hp:Math.round(300+lv*25),maxHp:Math.round(300+lv*25),atk:Math.round(15+lv*1.8),def:Math.round(60+lv*4),agi:5,poison:0,stun:0}))},
+ {id:'champ',n:'👑 最強冠軍',desc:'單挑強化版冠軍，全面型強敵',reward:'獎牌 ×10＋隨機飾品',
+  foes:lv=>[{name:'最強冠軍',emo:'👑',hp:Math.round(800+lv*60),maxHp:Math.round(800+lv*60),atk:Math.round(35+lv*3.5),def:Math.round(25+lv*2),agi:20,poison:0,stun:0}]}];
+function showChallenges(){
+  showSheet(`<h2>⚔️ 挑戰任務</h2>
+  <p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">特殊規則戰鬥，敵人強度隨隊伍等級成長。累計通關 ${S.challengeWins||0} 次。</p>`+
+  CHALLENGES.map((c,i)=>`<button onclick="startChallenge(${i})">${c.n}${S.challengeCleared&&S.challengeCleared[c.id]?' ✅':''}<small>${c.desc}・獎勵：${c.reward}</small></button>`).join('')+
+  '<button onclick="hideSheet()">返回</button>');
+}
+function startChallenge(i){
+  const c=CHALLENGES[i];const lv=S.party[0].lv;
+  hideSheet();
+  D={dungeon:{n:c.n,lv:lv,floors:1},floor:1,enemies:c.foes(lv),challenge:c.id};
+  log(`⚔️ 挑戰開始：${c.n}！${c.desc}`,'sys');
+  renderBattle();playerTurn();
+}
+function challengeReward(id){
+  if(id==='sheep'){S.medals=(S.medals||0)+3;S.tickets=(S.tickets||0)+2;log('🏅 獎勵：小獎牌 ×3、抽獎券 ×2！','sys');}
+  else if(id==='death'){S.medals=(S.medals||0)+5;S.gold+=3000;log('🏅 獎勵：小獎牌 ×5、金幣 3000G！','sys');}
+  else if(id==='fort'){S.medals=(S.medals||0)+5;const sk=Object.keys(SEEDS)[Math.floor(Math.random()*5)];S.seeds[sk]=(S.seeds[sk]||0)+1;log(`🏅 獎勵：小獎牌 ×5、【${SEEDS[sk].n}】！`,'sys');}
+  else if(id==='champ'){S.medals=(S.medals||0)+10;const a=ACCESSORIES[Math.floor(Math.random()*ACCESSORIES.length)];S.inventory.acc.push(a.id);log(`🏅 獎勵：小獎牌 ×10、飾品【${a.n}】！`,'sys');}
 }
 // ===== 迷宮探索（原版風格 7x7 / 六版型 / 20 回合）=====
 const MAZE_PATTERNS=[
