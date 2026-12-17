@@ -27,7 +27,21 @@
   #actions button{grid-column:span 2}
   #actions button.wide{grid-column:span 4}
   #actions button.tab{grid-column:span 1;background:linear-gradient(180deg,#5a4a1f,#3d3113);border:1px solid #c9a227;color:#ffe9a8;font-weight:700;padding:10px 2px;font-size:14px}
-  #actions button.tab-on{background:linear-gradient(180deg,#c9a227,#8a6d14);color:#1a1405;box-shadow:0 0 8px rgba(201,162,39,.55)}
+    .pasture{position:relative;height:185px;border-radius:14px;margin-bottom:9px;overflow:hidden;background:linear-gradient(180deg,#7ec8e3 0%,#a8e063 55%,#56ab2f 100%);border:2px solid #3d7a1f}
+  .pasture .sun{position:absolute;top:8px;right:12px;font-size:26px}
+  .pasture .grass{position:absolute;z-index:0;bottom:2px;left:0;right:0;text-align:center;font-size:15px;letter-spacing:6px;opacity:.8}
+  .pet{position:absolute;z-index:2;width:58px;margin-left:-29px;cursor:pointer;text-align:center;animation:wander 6s ease-in-out infinite alternate;background:none;border:none;padding:0}
+  .pet:active,.pet:focus{background:transparent;outline:none;-webkit-tap-highlight-color:transparent}
+  .pet .emo{display:block;font-size:34px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+  .pet .nm{display:inline-block;white-space:nowrap;font-size:10px;color:#14330a;background:rgba(255,255,255,.75);border-radius:6px;padding:0 4px}
+  .pet.summon{z-index:3}
+  .pet.selected .emo{filter:drop-shadow(0 0 8px #ff5c8a) drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+  .pet.selected .nm{background:#ff5c8a;color:#fff}
+  .pet.summon .emo{font-size:52px;animation:bob 1.6s ease-in-out infinite;filter:drop-shadow(0 0 10px gold) drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+  .pet.summon::after{content:'✨';position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:18px;animation:bob 1.2s ease-in-out infinite}
+  @keyframes wander{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#actions button.tab-on{background:linear-gradient(180deg,#c9a227,#8a6d14);color:#1a1405;box-shadow:0 0 8px rgba(201,162,39,.55)}
   button{min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#1d2757;color:#fff;font-size:15px;font-weight:700;cursor:pointer;padding:6px}
   button:active{background:#2c3a7d}
   button:disabled{opacity:.35}
@@ -261,7 +275,7 @@ function renderTown(){
       {label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},{label:'🏰 公會',fn:showGuild},
       {label:'🏠 Home 據點',fn:showHome},{label:'🔄 交換廣場',sub:'NPC 每日交換',fn:showExchange},
       {label:'🔨 拍賣場',sub:'每日競標稀有品',fn:showAuction},{label:'🎰 賭場',sub:'Hi-Lo／印第安撲克',fn:showCasino},
-      {label:'🐾 怪物農場',sub:'培養結交怪物',fn:showFarm},{label:'🍺 帕蒂酒吧',sub:'聽傳聞',fn:showBar},
+      {label:'🐾 怪物農場',sub:'培養結交怪物',fn:()=>{farmMsg='';keepSheetScroll=false;showFarm();requestAnimationFrame(()=>{$('sheet').scrollTop=0;});}},{label:'🍺 帕蒂酒吧',sub:'聽傳聞',fn:showBar},
       {label:'🏅 獎牌王宮殿',sub:'獎牌換寶物',fn:showMedalKing},{label:'🎟️ 抽獎屋',sub:'抽獎券抽獎',fn:showTombola}],
     adventure:[
       {label:'⚔️ 任務地城',fn:showDungeons},{label:'🗺️ 迷宮探索',sub:'7×7・找寶箱',fn:startMaze},
@@ -1207,24 +1221,32 @@ function indianResolve(raise){
 }
 // ===== 怪物農場＋酒吧 =====
 function farmLv(n){return (S.farm&&S.farm[n]&&S.farm[n].lv)||0;}
+let farmMsg='';let selectedPet=null;
 function showFarm(){
   const friends=Object.keys(S.dexFriend||{});
   if(!friends.length){showSheet(`<h2>🐾 怪物農場</h2><p style="font-size:14px;margin-bottom:9px">還沒有結交的怪物。戰鬥勝利時偶爾會被怪物喜歡（💗），之後就能寄放在農場培養。</p><button onclick="hideSheet()">返回</button>`);return;}
-  showSheet(`<h2>🐾 怪物農場</h2>
-  <p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">餵食藥草 ×3 提升親密度等級（上限 Lv.10），召喚獸每級效果 +10%。持有藥草 ${S.items.herb||0}。</p>`+
+  const emoMap={};DUNGEONS.forEach(d=>{(d.mon||[]).forEach(m=>emoMap[m[0]]=m[1]);if(d.boss)emoMap[d.boss[0]]=d.boss[1];});
+  const others=friends.filter(n=>n!==S.summon).slice(0,4);
+  const shown=[...(S.summon&&friends.includes(S.summon)?[S.summon]:[]),...others];
+  const pos=[[50,30],[16,52],[84,52],[26,8],[74,8]];
+  const pasture=`<div class="pasture"><div class="sun">☀️</div>`+shown.map((n,i)=>`<button class="pet${n===S.summon?' summon':''}${n===selectedPet?' selected':''}" style="left:${pos[i][0]}%;top:${pos[i][1]}%;animation-delay:${i*0.9}s" onclick="selectPet('${n}')"><span class="emo">${emoMap[n]||'🐾'}</span><span class="nm">${n===S.summon?'⭐':''}${n} Lv.${farmLv(n)}</span></button>`).join('')+`<div class="grass">🌿🌼🌿🌸🌿</div></div><p style="font-size:12px;color:#b9c6ff;margin-bottom:9px">點牧場裡的怪物先選取，再按下方按鈕餵食；⭐ 是目前召喚獸。</p>`;
+  const feedBtn=selectedPet&&friends.includes(selectedPet)?`<button ${(S.items.herb||0)<3?'disabled':''} onclick="feedMonster('${selectedPet}')">💗 餵食 ${selectedPet}（藥草 ×3）</button>`:'';
+  showSheet(`<h2>🐾 怪物農場</h2>${pasture}${feedBtn}
+  ${farmMsg?`<div class="card" style="margin-bottom:7px;color:#8affc1">${farmMsg}</div>`:''}<p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">餵食藥草 ×3 提升親密度等級（上限 Lv.10），召喚獸每級效果 +10%。持有藥草 ${S.items.herb||0}。</p>`+
   friends.map(n=>{const lv=farmLv(n);return `<button ${(S.items.herb||0)<3||lv>=10?'disabled':''} onclick="feedMonster('${n}')">💗 ${n}　親密度 Lv.${lv}${S.summon===n?'・目前召喚獸':''}<small>${lv>=10?'已滿級':'餵食藥草 ×3（召喚效果 ×'+(1+lv*0.1).toFixed(1)+'）'}</small></button>
   <button onclick="setSummonFarm('${n}')">${S.summon===n?'✅ 目前召喚獸':'設為召喚獸：'+n}</button>`;}).join('')+
   '<button onclick="hideSheet()">返回</button>');
 }
+function selectPet(n){selectedPet=n;farmMsg=`已選取 ${n}（親密度 Lv.${farmLv(n)}），按下方按鈕餵食。`;keepSheetScroll=true;showFarm();}
 function feedMonster(n){
   if((S.items.herb||0)<3)return;
   S.items.herb-=3;S.farm=S.farm||{};S.farm[n]=S.farm[n]||{lv:0,exp:0};
   S.farm[n].exp++;S.farmFeeds=(S.farmFeeds||0)+1;
-  if(S.farm[n].exp>=3&&S.farm[n].lv<10){S.farm[n].lv++;S.farm[n].exp=0;log(`🐾 ${n} 親密度提升到 Lv.${S.farm[n].lv}！`,'sys');}
-  else log(`🐾 ${n} 開心地吃下藥草（親密度經驗 ${S.farm[n].exp}/3）。`,'dim');
-  save();showFarm();
+  if(S.farm[n].exp>=3&&S.farm[n].lv<10){S.farm[n].lv++;S.farm[n].exp=0;farmMsg=`🎉 ${n} 親密度提升到 Lv.${S.farm[n].lv}！召喚效果 ×${(1+S.farm[n].lv*0.1).toFixed(1)}`;log(`🐾 ${n} 親密度提升到 Lv.${S.farm[n].lv}！`,'sys');}
+  else{farmMsg=`💗 ${n} 開心地吃下藥草（親密度經驗 ${S.farm[n].exp}/3）`;log(`🐾 ${n} 開心地吃下藥草（親密度經驗 ${S.farm[n].exp}/3）。`,'dim');}
+  save();keepSheetScroll=true;showFarm();
 }
-function setSummonFarm(n){S.summon=n;log(`💗 ${n} 成為你的召喚獸！`,'sys');save();showFarm();}
+function setSummonFarm(n){S.summon=n;farmMsg=`💗 ${n} 成為你的召喚獸！`;log(`💗 ${n} 成為你的召喚獸！`,'sys');save();keepSheetScroll=true;showFarm();}
 const BAR_RUMORS=[
   '聽說寶玉的顏色跟星期有關，週日寶玉會休息喔。',
   '迷宮深淵難度的守護者，寶玉掉落率高達 95% 呢。',
