@@ -23,7 +23,11 @@
   .bar.mp i{background:#60a5fa}
   #log{flex:1;min-height:130px;overflow-y:auto;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:9px;margin:8px 0;font-size:14px;line-height:1.55}
   #log .sys{color:#ffd76a}#log .hurt{color:#fca5a5}#log .heal{color:#86efac}#log .dim{color:#93a3d8}
-  #actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding-bottom:10px;max-height:40svh;overflow-y:auto;align-content:start}
+  #actions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding-bottom:10px;max-height:40svh;overflow-y:auto;align-content:start}
+  #actions button{grid-column:span 2}
+  #actions button.wide{grid-column:span 4}
+  #actions button.tab{grid-column:span 1;background:linear-gradient(180deg,#5a4a1f,#3d3113);border:1px solid #c9a227;color:#ffe9a8;font-weight:700;padding:10px 2px;font-size:14px}
+  #actions button.tab-on{background:linear-gradient(180deg,#c9a227,#8a6d14);color:#1a1405;box-shadow:0 0 8px rgba(201,162,39,.55)}
   button{min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#1d2757;color:#fff;font-size:15px;font-weight:700;cursor:pointer;padding:6px}
   button:active{background:#2c3a7d}
   button:disabled{opacity:.35}
@@ -225,7 +229,7 @@ function renderParty(){
 }
 function setActions(list){scrollLog();
   $('actions').innerHTML='';
-  for(const a of list){const b=document.createElement('button');if(a.wide)b.className='wide';
+  for(const a of list){const b=document.createElement('button');b.className=a.cls||(a.wide?'wide':'');
     b.innerHTML=a.label+(a.sub?`<small>${a.sub}</small>`:'');b.disabled=!!a.disabled;b.onclick=a.fn;$('actions').appendChild(b);}
 }
 let sheetBack=null;let keepSheetScroll=false;
@@ -247,17 +251,35 @@ function cancelConfirm(){pendingConfirm=null;sheetBackPressed();}
 function sheetBackPressed(){if(sheetBack){const f=sheetBack;sheetBack=null;f();}else hideSheet();}
 function hideSheet(){$('modal').classList.remove('show');}
 // ===== 城鎮 =====
+let townTab='kingdom';
 function renderTown(){
   $('enemies').innerHTML='';renderParty();
-  setActions([
-    {label:'⚔️ 任務地城',fn:showDungeons},{label:'🗺️ 迷宮探索',sub:'7×7・20回合找寶箱',fn:startMaze},{label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},
-    {label:'🛒 商店',fn:showShop},{label:'🏨 旅店',sub:'50G 全回復',fn:inn},
-    {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'Lv25 挑戰封印者',fn:startSeal},{label:'🏰 公會',fn:showGuild},{label:'🏠 Home 據點',fn:showHome},{label:'📋 角色狀態',fn:showStatus},
-    {label:'🏆 排名榜',fn:showRanking},{label:'🎖️ 稱號／成就',fn:showTitles},{label:'🔄 交換廣場',sub:'NPC 每日交換',fn:showExchange},{label:'🔨 拍賣場',sub:'每日競標稀有品',fn:showAuction},{label:'🎰 賭場',sub:'Hi-Lo／印第安撲克',fn:showCasino},{label:'🐾 怪物農場',sub:'培養結交怪物',fn:showFarm},{label:'🍺 帕蒂酒吧',sub:'聽傳聞',fn:showBar},{label:'🏅 獎牌王宮殿',sub:'獎牌換寶物',fn:showMedalKing},{label:'🎟️ 抽獎屋',sub:'抽獎券抽獎',fn:showTombola},{label:'⚔️ 挑戰任務',sub:'特殊規則戰',fn:showChallenges},{label:'📖 怪物圖鑑',fn:showDex},{label:'💾 存檔碼',fn:showSaveCode},
-    {label:(S.autoBattle?'🤖 自動戰鬥：開':'🤖 自動戰鬥：關'),wide:true,fn:()=>{S.autoBattle=!S.autoBattle;log('自動戰鬥 '+(S.autoBattle?'開啟':'關閉')+'。','sys');save();renderTown();}},
-  ]);
+  const tabs=[['kingdom','🏰 王國'],['adventure','⚔️ 冒險'],['status','📋 狀態'],['archive','📚 檔案']];
+  const items={
+    kingdom:[
+      {label:'🛒 商店',fn:showShop},{label:'🏨 旅店',sub:'50G 全回復',fn:inn},
+      {label:'🏛️ 轉職神殿',sub:'Lv20 可轉職',fn:showJobs},{label:'🏰 公會',fn:showGuild},
+      {label:'🏠 Home 據點',fn:showHome},{label:'🔄 交換廣場',sub:'NPC 每日交換',fn:showExchange},
+      {label:'🔨 拍賣場',sub:'每日競標稀有品',fn:showAuction},{label:'🎰 賭場',sub:'Hi-Lo／印第安撲克',fn:showCasino},
+      {label:'🐾 怪物農場',sub:'培養結交怪物',fn:showFarm},{label:'🍺 帕蒂酒吧',sub:'聽傳聞',fn:showBar},
+      {label:'🏅 獎牌王宮殿',sub:'獎牌換寶物',fn:showMedalKing},{label:'🎟️ 抽獎屋',sub:'抽獎券抽獎',fn:showTombola}],
+    adventure:[
+      {label:'⚔️ 任務地城',fn:showDungeons},{label:'🗺️ 迷宮探索',sub:'7×7・找寶箱',fn:startMaze},
+      {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'Lv25 挑戰封印者',fn:startSeal},
+      {label:'⚔️ 挑戰任務',sub:'特殊規則戰',fn:showChallenges}],
+    status:[
+      {label:'📋 角色狀態',fn:showStatus},{label:'🏆 排名榜',fn:showRanking},
+      {label:'🎖️ 稱號／成就',fn:showTitles}],
+    archive:[
+      {label:'📖 怪物圖鑑',fn:showDex},{label:'💾 存檔碼',fn:showSaveCode}]
+  };
+  setActions(
+    tabs.map(([id,n])=>({label:n,cls:'tab'+(townTab===id?' tab-on':''),fn:()=>{townTab=id;renderTown();}}))
+    .concat(items[townTab])
+    .concat([{label:(S.autoBattle?'🤖 自動戰鬥：開':'🤖 自動戰鬥：關'),wide:true,fn:()=>{S.autoBattle=!S.autoBattle;log('自動戰鬥 '+(S.autoBattle?'開啟':'關閉')+'。','sys');save();renderTown();}}])
+  );
 }
-function inn(){if(S.gold<50){log('金幣不足。','hurt');return;}S.gold-=50;S.party.forEach(fullHeal);log('在旅店好好休息了一晚，全員回復！','heal');save();renderTown();}
+function inn(){if(S.party.every(c=>{const st=stats(c);return c.hp>=st.maxHp&&c.mp>=st.maxMp;})){log('全員狀態全滿，不需要住旅店。','dim');return;}if(S.gold<50){log('金幣不足。','hurt');return;}S.gold-=50;S.party.forEach(fullHeal);log('在旅店好好休息了一晚，全員回復！','heal');save();renderTown();}
 function showDungeons(){
   showSheet('<h2>選擇任務地城</h2>'+DUNGEONS.map((d,i)=>{
     const locked=d.special==='phoenix'&&!S.phoenix;
@@ -298,14 +320,20 @@ function showShop(){
   WEAPONS.forEach((w,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=w[2]?'':'disabled'} onclick="askBuyEquip('weapon',${i})">⚔️ ${w[0]}（攻+${w[1]}）<small>${w[2]}G・買入裝備庫</small></button>`;});
   ARMORS.forEach((a,i)=>{if(i<=unlock&&i>0)h+=`<button ${S.gold>=a[2]?'':'disabled'} onclick="askBuyEquip('armor',${i})">🛡️ ${a[0]}（防+${a[1]}）<small>${a[2]}G・買入裝備庫</small></button>`;});
   ACCESSORIES.forEach(a=>{h+=`<button ${S.gold>=a.price?'':'disabled'} onclick="askBuyAcc('${a.id}')">💍 ${a.n}（${a.desc}）<small>${a.price}G・買入裝備庫</small></button>`;});
-  for(const k in ITEMS){const it=ITEMS[k];h+=`<button ${S.gold>=it.price?'':'disabled'} onclick="askBuyItem('${k}')">${it.n}（持有 ${S.items[k]}）<small>${it.desc}・${it.price}G</small></button>`;}
+  for(const k in ITEMS){const it=ITEMS[k];h+=`<button ${S.gold>=it.price?'':'disabled'} onclick="askBuyItemQty('${k}')">${it.n}（持有 ${S.items[k]}）<small>${it.desc}・${it.price}G</small></button>`;}
   }
   if(shopTab==='sell'){
   h+='<p style="color:#ffd76a;font-size:13px;margin:10px 0 5px">💸 賣出（半價）</p>';
-  S.inventory.weapon.forEach((i,ii)=>{h+=`<button onclick="askSell('weapon',${ii})">賣出 ⚔️ ${WEAPONS[i][0]}<small>${Math.floor(WEAPONS[i][2]/2)}G</small></button>`;});
-  S.inventory.armor.forEach((i,ii)=>{h+=`<button onclick="askSell('armor',${ii})">賣出 🛡️ ${ARMORS[i][0]}<small>${Math.floor(ARMORS[i][2]/2)}G</small></button>`;});
-  S.inventory.acc.forEach((id,ii)=>{const a=accById(id);h+=`<button onclick="askSell('acc',${ii})">賣出 💍 ${a.n}<small>${Math.floor(a.price/2)}G</small></button>`;});
-  for(const k in ITEMS){if(S.items[k]>0)h+=`<button onclick="askSellItem('${k}')">賣出 ${ITEMS[k].n}（持有 ${S.items[k]}）<small>${Math.floor(ITEMS[k].price/2)}G</small></button>`;}
+  const sellRows=[];
+  [['weapon','⚔️'],['armor','🛡️']].forEach(([kind,emo])=>{
+    const counts={};S.inventory[kind].forEach(i=>counts[i]=(counts[i]||0)+1);
+    Object.keys(counts).forEach(i=>{const it=kind==='weapon'?WEAPONS[i]:ARMORS[i];sellRows.push({name:it[0],html:`<button onclick="askSellGroup('${kind}',${i})">賣出 ${emo} ${it[0]} ×${counts[i]}<small>單件 ${Math.floor(it[2]/2)}G</small></button>`});});
+  });
+  const accCounts={};S.inventory.acc.forEach(id=>accCounts[id]=(accCounts[id]||0)+1);
+  Object.keys(accCounts).forEach(id=>{const a=accById(id);sellRows.push({name:a.n,html:`<button onclick="askSellGroup('acc','${id}')">賣出 💍 ${a.n} ×${accCounts[id]}<small>單件 ${Math.floor(a.price/2)}G</small></button>`});});
+  sellRows.sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+  h+=sellRows.map(r=>r.html).join('');
+  for(const k in ITEMS){if(S.items[k]>0)h+=`<button onclick="askSellItemQty('${k}')">賣出 ${ITEMS[k].n}（持有 ${S.items[k]}）<small>單件 ${Math.floor(ITEMS[k].price/2)}G・可選數量</small></button>`;}
   }
   h+='<button onclick="hideSheet()">返回</button>';showSheet(h);
 }
@@ -323,12 +351,43 @@ function askSellItem(k){
     S.items[k]--;S.gold+=price;shopMsg=`💸 賣出【${ITEMS[k].n}】，獲得 ${price}G。`;log(shopMsg,'sys');save();renderParty();showShop();
   },()=>showShop());
 }
+function askSellGroup(kind,key){
+  const count=S.inventory[kind].filter(x=>x==key).length;
+  const name=kind==='acc'?accById(key).n:(kind==='weapon'?WEAPONS[key][0]:ARMORS[key][0]);
+  const price=Math.floor((kind==='acc'?accById(key).price:(kind==='weapon'?WEAPONS[key][2]:ARMORS[key][2]))/2);
+  const qtys=[1,5,10].filter(q=>q<count);
+  showSheet(`<h2>賣出【${name}】</h2><p style="font-size:14px;margin-bottom:9px">持有 ${count} 件・單件 ${price}G</p>`+
+  qtys.map(q=>`<button onclick="sellGroupN('${kind}','${key}',${q})">賣 ${q} 件（${price*q}G）</button>`).join('')+
+  `<button onclick="sellGroupN('${kind}','${key}',${count})">全部賣出 ${count} 件（${price*count}G）</button>`+
+  '<button onclick="showShop()">返回商店</button>',()=>showShop());
+}
+function sellGroupN(kind,key,n){
+  const name=kind==='acc'?accById(key).n:(kind==='weapon'?WEAPONS[key][0]:ARMORS[key][0]);
+  const price=Math.floor((kind==='acc'?accById(key).price:(kind==='weapon'?WEAPONS[key][2]:ARMORS[key][2]))/2);
+  let removed=0;
+  S.inventory[kind]=S.inventory[kind].filter(x=>{if(x==key&&removed<n){removed++;return false;}return true;});
+  S.gold+=price*removed;shopMsg=`💸 賣出【${name}】×${removed}，獲得 ${price*removed}G。`;log(shopMsg,'sys');save();renderParty();showShop();
+}
+function askSellItemQty(k){
+  const price=Math.floor(ITEMS[k].price/2);const have=S.items[k];
+  const qtys=[1,5,10,20].filter(q=>q<have);
+  showSheet(`<h2>賣出【${ITEMS[k].n}】</h2><p style="font-size:14px;margin-bottom:9px">持有 ${have} 個・單件 ${price}G</p>`+
+  qtys.map(q=>`<button onclick="sellItemN('${k}',${q})">賣 ${q} 個（${price*q}G）</button>`).join('')+
+  `<button onclick="sellItemN('${k}',${have})">全部賣出 ${have} 個（${price*have}G）</button>`+
+  '<button onclick="showShop()">返回商店</button>',()=>showShop());
+}
+function sellItemN(k,n){const price=Math.floor(ITEMS[k].price/2);n=Math.min(n,S.items[k]);S.items[k]-=n;S.gold+=price*n;shopMsg=`💸 賣出【${ITEMS[k].n}】×${n}，獲得 ${price*n}G。`;log(shopMsg,'sys');save();renderParty();showShop();}
 function askBuyEquip(kind,i){const item=kind==='weapon'?WEAPONS[i]:ARMORS[i];
   askConfirm('確認購買',`購買【${item[0]}】，花費 ${item[2]}G？<br>持有金幣：${S.gold}G`,()=>buyEquip(kind,i),()=>showShop());}
 function askBuyAcc(id){const a=accById(id);
   askConfirm('確認購買',`購買【${a.n}】（${a.desc}），花費 ${a.price}G？<br>持有金幣：${S.gold}G`,()=>buyAcc(id),()=>showShop());}
-function askBuyItem(k){const it=ITEMS[k];
-  askConfirm('確認購買',`購買【${it.n}】，花費 ${it.price}G？<br>持有金幣：${S.gold}G`,()=>buyItem(k),()=>showShop());}
+function askBuyItemQty(k){const it=ITEMS[k];const max=Math.floor(S.gold/it.price);
+  const qtys=[1,5,10,20].filter(q=>q<=max);
+  showSheet(`<h2>購買【${it.n}】</h2><p style="font-size:14px;margin-bottom:9px">單價 ${it.price}G・持有 ${S.items[k]}・金幣 ${S.gold}G（最多買 ${max} 個）</p>`+
+  qtys.map(q=>`<button onclick="buyItemN('${k}',${q})">買 ${q} 個（${it.price*q}G）</button>`).join('')+
+  (max>20?`<button onclick="buyItemN('${k}',${max})">買滿 ${max} 個（${it.price*max}G）</button>`:'')+
+  '<button onclick="showShop()">返回商店</button>',()=>showShop());}
+function buyItemN(k,n){const it=ITEMS[k];if(S.gold<it.price*n)return;S.gold-=it.price*n;S.items[k]+=n;shopMsg=`✅ 買了【${it.n}】×${n}，花費 ${it.price*n}G（持有 ${S.items[k]}）。`;log(shopMsg,'sys');save();renderParty();showShop();}
 function buyEquip(kind,i){const item=kind==='weapon'?WEAPONS[i]:ARMORS[i];if(S.gold<item[2])return;S.gold-=item[2];S.inventory[kind].push(i);shopMsg=`✅ 買了【${item[0]}】，花費 ${item[2]}G，已放入裝備庫。`;log(shopMsg,'sys');save();renderParty();showShop();}
 function buyAcc(id){const a=accById(id);if(S.gold<a.price)return;S.gold-=a.price;S.inventory.acc.push(id);shopMsg=`✅ 買了【${a.n}】，花費 ${a.price}G，已放入裝備庫。`;log(shopMsg,'sys');save();renderParty();showShop();}
 function buyItem(k){const it=ITEMS[k];if(S.gold<it.price)return;S.gold-=it.price;S.items[k]++;shopMsg=`✅ 買了【${it.n}】，花費 ${it.price}G（持有 ${S.items[k]}）。`;log(shopMsg,'sys');save();renderParty();showShop();}
@@ -705,7 +764,7 @@ function checkBattleEnd(){
         if(orb){S.orbs[orb.id]=(S.orbs[orb.id]||0)+1;log(`🔮 迷宮 Boss 掉落【${orb.emo} ${orb.n}】！（持有 ${S.orbs[orb.id]}）`,'sys');}
         else log('週日是寶玉休息日，迷宮 Boss 沒有掉寶玉。','dim');}
       save();if(wasBoss&&M)M.bossDone=true;renderBattle();if(M&&M.turns>0)setTimeout(showMaze,600);else if(M){M=null;log('⏰ 回合用完了，被送回城鎮。','hurt');setTimeout(renderTown,600);}}
-    else{D.floor++;save();setActions([{label:`⬇️ 前進到第 ${D.floor} 層`,wide:true,fn:()=>nextFloor()},
+    else{D.floor++;save();if(S.autoBattle){log(`🤖 自動前進到第 ${D.floor} 層…`,'sys');setActions([{label:'🤖 自動前進中…（點此停止）',wide:true,fn:()=>{S.autoBattle=false;save();renderTown();}}]);setTimeout(()=>{if(D&&S.autoBattle)nextFloor();},900);}else setActions([{label:`⬇️ 前進到第 ${D.floor} 層`,wide:true,fn:()=>nextFloor()},
       {label:'🏃 回城鎮',wide:true,fn:()=>{D=null;save();renderTown();}}]);}
     renderBattle();return false;
   }
