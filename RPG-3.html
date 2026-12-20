@@ -736,7 +736,10 @@ summary::-webkit-details-marker{display:none}
   #app .story-journal li,#app .story-journal small{font-size:15px;line-height:1.6}
   #app .job-list{display:flex;flex-direction:column;gap:8px}
   #app .job-tier-group{border:1px solid #ffffff20;border-radius:11px;padding:8px}
-  #app .job-tier-group summary{min-height:44px;cursor:pointer;font-size:16px;color:var(--gold)}
+  #app .job-tier-group summary{display:flex;min-height:44px;cursor:pointer;font-size:16px;color:var(--gold);gap:8px}
+  #app .job-tier-group summary:after{content:'展開 ▸';flex:none;color:var(--gold);font-size:13px}
+  #app .job-tier-group[open] summary:after{content:'收合 ▾'}
+  #app .job-tier-group summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   #app .job-tier-group .job-item{margin-top:7px}
   #app .job-item,#app .bag-item,#app .quest-card,#app .bond-card{padding:12px;border-radius:11px}
   #app .job-label,#app .bag-name,#app .quest-title,#app .bond-name{font-size:17px;line-height:1.45}
@@ -2891,7 +2894,7 @@ const managementPortrait=window.matchMedia('(max-width:700px) and (orientation:p
 const openJobTiers=new Set(['base']);
 const openPartyDetails=new Set();
 function showManagementPage(page){
-  const app=$('app');app.dataset.managementPage=page;
+  const app=$('app'),previousPage=app.dataset.managementPage;app.dataset.managementPage=page;
   const party=document.querySelector('.left-panel'),guide=document.querySelector('.right-panel');
   if(page==='party')party.open=true;
   if(['jobs','bag','guide'].includes(page)){
@@ -2903,8 +2906,66 @@ function showManagementPage(page){
     if(b.dataset.managementPage===page)b.setAttribute('aria-current','page');
     else b.removeAttribute('aria-current');
   });
-  window.scrollTo(0,0);
+  if(previousPage!==page)window.scrollTo(0,0);
 }
+// Keep tier choices synchronously when a summary is activated.
+document.addEventListener('click',event=>{
+  if(!managementPortrait.matches)return;
+  const summary=event.target.closest('.job-tier-group > summary');
+  if(summary){
+    const group=summary.parentElement,tier=group.dataset.jobTier;
+    if(group.open)openJobTiers.delete(tier);else openJobTiers.add(tier);
+  }
+},true);
+// Only list actions preserve scroll. Navigation retains its normal positioning.
+let listScrollVersion=0,tradeScrollSnapshot=null;
+function listScrollContext(){
+  const app=$('app');
+  return [app.dataset.managementPage,activeTab,state&&state.activeNode&&state.activeNode.type,
+    document.body.classList.contains('in-battle')].join('|');
+}
+function captureListScroll(target){
+  const containers=[],root=target.closest('#sideContent,#scene');
+  for(let node=target;node&&node!==document.body;node=node.parentElement){
+    const style=window.getComputedStyle(node);
+    if(/auto|scroll/.test(style.overflowY)&&node.scrollHeight>node.clientHeight){
+      const path=[];let child=node;
+      while(root&&child!==root&&child.parentElement){
+        path.unshift(Array.prototype.indexOf.call(child.parentElement.children,child));child=child.parentElement;
+      }
+      containers.push({node,root:root&&child===root?(root.id==='scene'?'#scene':'#sideContent'):null,path,top:node.scrollTop});
+    }
+  }
+  return {context:listScrollContext(),x:window.scrollX,y:window.scrollY,containers};
+}
+function restoreListScroll(snapshot,version){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(version!==listScrollVersion||snapshot.context!==listScrollContext())return;
+    snapshot.containers.forEach(({node,root,path,top})=>{
+      const current=node.isConnected?node:root?path.reduce((n,i)=>n&&n.children[i],document.querySelector(root)):null;
+      if(current)current.scrollTop=top;
+    });
+    window.scrollTo({left:snapshot.x,top:snapshot.y,behavior:'instant'});
+  }));
+}
+document.addEventListener('click',event=>{
+  if(!managementPortrait.matches)return;
+  const target=event.target;
+  if(target.closest('[data-management-page],.tab,[data-shop-tab]')){
+    listScrollVersion++;tradeScrollSnapshot=null;return;
+  }
+  if(target.closest('[data-shop-buy],[data-shop-sell],[data-shop-sell-gear]')){
+    tradeScrollSnapshot=captureListScroll(target);return;
+  }
+  if(target.closest('#cancelTrade')||target.id==='tradeModalBack'){tradeScrollSnapshot=null;return}
+  if(target.closest('#confirmTrade,#confirmGearSale')){
+    const snapshot=tradeScrollSnapshot;tradeScrollSnapshot=null;if(!snapshot)return;
+    restoreListScroll(snapshot,++listScrollVersion);return;
+  }
+  if(target.closest('#sideContent')&&target.closest('[data-use],[data-equip-item],[data-unequip],[data-bag-member],[data-job-member],[data-change-job],[data-sub-job],#clearSub,[data-claim-quest]')){
+    restoreListScroll(captureListScroll(target),++listScrollVersion);
+  }
+},true);
 document.querySelectorAll('[data-management-page]').forEach(b=>b.addEventListener('click',()=>showManagementPage(b.dataset.managementPage)));
 document.addEventListener('click',event=>{
   const b=event.target.closest('[data-side-start],[data-bond-open],#confirmReset');
@@ -2920,7 +2981,6 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
 }));
 document.addEventListener('toggle',event=>{
   const d=event.target;if(!managementPortrait.matches||!d.isConnected)return;
-  if(d.matches('.job-tier-group')){if(d.open)openJobTiers.add(d.dataset.jobTier);else openJobTiers.delete(d.dataset.jobTier)}
   if(d.matches('.party-mobile-member')){if(d.open)openPartyDetails.add(d.dataset.memberDetail);else openPartyDetails.delete(d.dataset.memberDetail)}
 },true);
 function restorePartyDetails(){
