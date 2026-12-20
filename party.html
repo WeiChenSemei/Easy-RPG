@@ -21,9 +21,9 @@
   .bar{height:7px;background:#222a52;border-radius:4px;margin:3px 0;overflow:hidden}
   .bar i{display:block;height:100%;background:#4ade80}
   .bar.mp i{background:#60a5fa}
-  #log{flex:1;min-height:130px;overflow-y:auto;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:9px;margin:8px 0;font-size:14px;line-height:1.55}
+  #log{flex:1 1 auto;min-height:64px;overflow-y:auto;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:9px;margin:8px 0;font-size:14px;line-height:1.55}
   #log .sys{color:#ffd76a}#log .hurt{color:#fca5a5}#log .heal{color:#86efac}#log .dim{color:#93a3d8}
-  #actions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding-bottom:10px;max-height:40svh;overflow-y:auto;align-content:start}
+  #actions{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:min-content;gap:7px;padding-bottom:10px;flex:0 0 auto;max-height:42svh;overflow-y:auto;align-content:start}
   #actions button{grid-column:span 2}
   #actions button.wide{grid-column:span 4}
   #actions button.tab{grid-column:span 1;background:linear-gradient(180deg,#5a4a1f,#3d3113);border:1px solid #c9a227;color:#ffe9a8;font-weight:700;padding:10px 2px;font-size:14px}
@@ -246,13 +246,18 @@ function setActions(list){scrollLog();
   for(const a of list){const b=document.createElement('button');b.className=a.cls||(a.wide?'wide':'');
     b.innerHTML=a.label+(a.sub?`<small>${a.sub}</small>`:'');b.disabled=!!a.disabled;b.onclick=a.fn;$('actions').appendChild(b);}
 }
-let sheetBack=null;let keepSheetScroll=false;
+let sheetBack=null;let keepSheetScroll=false;let sheetFresh=true;let sheetScrollStack=[];
 function showSheet(html,backFn){
   sheetBack=backFn||null;
   const sh=$('sheet');
   const canBack=!!(typeof S!=='undefined'&&S&&S.party);
+  const prevScroll=sh.scrollTop;
+  if(backFn)sheetScrollStack.push(prevScroll);
   sh.innerHTML=(canBack?'<button class="sheet-close" onclick="sheetBackPressed()">← 返回</button>':'')+html;
-  if(!keepSheetScroll)sh.scrollTop=0;keepSheetScroll=false;$('modal').classList.add('show');
+  if(backFn||(sheetFresh&&!keepSheetScroll))sh.scrollTop=0;
+  else if(sheetScrollStack.length)sh.scrollTop=sheetScrollStack.pop();
+  else sh.scrollTop=prevScroll;
+  keepSheetScroll=false;sheetFresh=false;$('modal').classList.add('show');
 }
 let pendingConfirm=null;
 function askConfirm(title,desc,fn,backFn){
@@ -263,11 +268,11 @@ function askConfirm(title,desc,fn,backFn){
 function doConfirm(){const f=pendingConfirm;pendingConfirm=null;keepSheetScroll=true;if(f)f();}
 function cancelConfirm(){pendingConfirm=null;sheetBackPressed();}
 function sheetBackPressed(){if(sheetBack){const f=sheetBack;sheetBack=null;f();}else hideSheet();}
-function hideSheet(){$('modal').classList.remove('show');}
+function hideSheet(){$('modal').classList.remove('show');sheetFresh=true;sheetScrollStack=[];}
 // ===== 城鎮 =====
 let townTab='kingdom';
 function renderTown(){
-  $('enemies').innerHTML='';renderParty();
+  partyCollapsed=true;$('enemies').innerHTML='';renderParty();
   const tabs=[['kingdom','🏰 王國'],['adventure','⚔️ 冒險'],['status','📋 狀態'],['archive','📚 檔案']];
   const items={
     kingdom:[
@@ -279,7 +284,7 @@ function renderTown(){
       {label:'🏅 獎牌王宮殿',sub:'獎牌換寶物',fn:showMedalKing},{label:'🎟️ 抽獎屋',sub:'抽獎券抽獎',fn:showTombola}],
     adventure:[
       {label:'⚔️ 任務地城',fn:showDungeons},{label:'🗺️ 迷宮探索',sub:'7×7・找寶箱',fn:startMaze},
-      {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'Lv25 挑戰封印者',fn:startSeal},
+      {label:'🏟️ 競技場',sub:'對戰 AI 隊伍',fn:startArena},{label:'🔮 封印戰',sub:'累積傷害討伐封印者',fn:showSeal},
       {label:'⚔️ 挑戰任務',sub:'特殊規則戰',fn:showChallenges}],
     status:[
       {label:'📋 角色狀態',fn:showStatus},{label:'🏆 排名榜',fn:showRanking},
@@ -531,7 +536,7 @@ function nextFloor(){spawnEnemies();renderBattle();playerTurn();}
 function renderEnemies(){
   $('enemies').innerHTML=D?D.enemies.map(e=>`<div class="enemy" style="${e.hp<=0?'opacity:.3':''}"><div class="emo">${e.emo}</div>${e.name}<br>HP ${Math.max(0,e.hp)}/${e.maxHp}</div>`).join(''):'';
 }
-function renderBattle(){renderParty();renderEnemies();}
+function renderBattle(){renderParty();renderEnemies();if(D&&D.seal)persistSeal();}
 const aliveParty=()=>S.party.filter(c=>c.hp>0);
 const aliveEnemies=()=>D.enemies.filter(e=>e.hp>0);
 const TENSION_MULT=[1,1.75,3,5,8];
@@ -768,7 +773,13 @@ function checkBattleEnd(){
         log(`🎁 掉落${kind==='weapon'?'武器':'防具'}【${kind==='weapon'?WEAPONS[tier][0]:ARMORS[tier][0]}】！已放入裝備庫。`,'sys');}
     }
     if(S.guild)S.guild.points+=isBoss?30:10;
-    if(D.seal){S.sealWins=(S.sealWins||0)+1;if(S.guild)S.guild.points+=100;log(`🔮 封印戰勝利！累計 ${S.sealWins} 勝。`,'sys');D=null;save();setTimeout(renderTown,900);}
+    if(D.seal){S.sealWins=(S.sealWins||0)+1;if(S.guild)S.guild.points+=100;
+      const bn=S.sealBoss?S.sealBoss.name:'封印者';S.sealBoss=null;S.sealLevel=(S.sealLevel||0)+1;
+      S.medals=(S.medals||0)+20;const a=ACCESSORIES[Math.floor(Math.random()*ACCESSORIES.length)];S.inventory.acc.push(a.id);
+      const sk=Object.keys(SEEDS)[Math.floor(Math.random()*5)];S.seeds[sk]=(S.seeds[sk]||0)+1;
+      log(`🔮 ${bn} 被重新封印了！累計 ${S.sealWins} 勝。`,'sys');
+      log(`🎁 寶箱：小獎牌 ×20、飾品【${a.n}】、【${SEEDS[sk].n}】！`,'sys');
+      D=null;save();setTimeout(()=>{renderTown();showSheet(`<h2>🎉 活動廣場慶典</h2><p style="font-size:14px;line-height:1.7">「${bn}」被重新封印的消息傳遍王國，活動廣場舉行了慶祝派對！<br>酒吧老闆請全隊喝了一杯，怪物農場的孩子們也來湊熱鬧。<br><br>下一位封印者將會更強，做好準備再來挑戰。</p><button onclick="hideSheet()">參加慶典</button>`);},900);}
     else if(D.guildBattle){S.guild.wins++;S.guild.points+=80;log(`🏰 公會戰勝利！公會點數 +80。`,'sys');D=null;save();setTimeout(renderTown,900);}
     else if(D.challenge){S.challengeWins=(S.challengeWins||0)+1;S.challengeCleared=S.challengeCleared||{};S.challengeCleared[D.challenge]=true;log(`⚔️ 挑戰通關！累計 ${S.challengeWins} 次。`,'sys');challengeReward(D.challenge);D=null;save();setTimeout(renderTown,900);}
     else if(D.arena){S.arenaWins=(S.arenaWins||0)+1;log(`🏆 競技場勝利！累計 ${S.arenaWins} 勝。`,'sys');D=null;save();setTimeout(renderTown,900);}
@@ -818,14 +829,39 @@ function startArena(){
   renderBattle();playerTurn();
 }
 // ===== 封印戰與公會 =====
-function startSeal(){
+const SEAL_NAMES=['化萬物為無者','憎恨萬物者','毀滅萬物者','詛咒萬物者','支配萬物者','鏡像世界','爆裂萬物者','黑暗籠罩者','邪惡之城','無限增殖者','罪與罰'];
+const SEAL_STONES=[{id:'red',n:'紅石',emo:'🔴',role:'忍者・高攻'},{id:'blue',n:'藍石',emo:'🔵',role:'賢者・回復'},{id:'yellow',n:'黃石',emo:'🟡',role:'模仿師・反擊'},{id:'green',n:'綠石',emo:'🟢',role:'毒與麻痺'},{id:'purple',n:'紫石',emo:'🟣',role:'魔王・睡眠'},{id:'silver',n:'銀石',emo:'⚪',role:'暗黑法師'}];
+function ensureSealBoss(){
+  if(!S.sealBoss){const lv=S.party[0].lv;const tier=S.sealLevel||0;
+    const maxHp=Math.floor((18000+lv*350)*(1+tier*0.5));
+    S.sealBoss={name:SEAL_NAMES[tier%SEAL_NAMES.length],hp:maxHp,maxHp:maxHp,stones:{}};}
+  return S.sealBoss;
+}
+function showSeal(){
   if(S.party[0].lv<25){log('封印戰需要 Lv25 以上。','hurt');return;}
-  const lv=S.party[0].lv;const scale=1+(lv-20)*0.14;
-  const boss={name:'封印者・'+['破壞','虛無','終焉','混沌'][Math.floor(Math.random()*4)],emo:'👁️',
-    hp:Math.floor(1500*scale),maxHp:Math.floor(1500*scale),atk:Math.floor(52*scale),def:Math.floor(22*scale),agi:16,boss:true,poison:0,stun:0};
-  const adds=Array.from({length:2},()=>({name:'封印守衛',emo:'🛡️',hp:Math.floor(380*scale),maxHp:Math.floor(380*scale),atk:Math.floor(36*scale),def:Math.floor(16*scale),agi:10,poison:0,stun:0}));
-  D={dungeon:{n:'封印戰',lv:lv,floors:1},floor:1,enemies:[boss,...adds],seal:true};
-  log('🔮 封印鬆動了！封印者現身！','sys');renderBattle();playerTurn();
+  const b=ensureSealBoss();const pct=Math.max(0,Math.round(b.hp/b.maxHp*100));
+  const stoneTxt=SEAL_STONES.map(st=>`${st.emo}${st.n}${b.stones[st.id]?'💥':'（'+st.role+'）'}`).join('<br>');
+  showSheet(`<h2>🔮 封印戰</h2>
+  <div class="card" style="margin-bottom:7px">👁️ <b>${b.name}</b><br>
+  HP ${b.hp} / ${b.maxHp}（${pct}%）<br>
+  <div class="bar"><i style="width:${pct}%;background:#c084fc"></i></div>
+  <span style="color:#b9c6ff;font-size:12px">傷害會累積保留，打不完下次接著打。先擊破六色石頭，再磨主體。</span></div>
+  <div class="card" style="margin-bottom:7px">${stoneTxt}</div>
+  <button onclick="startSeal()">⚔️ 挑戰封印者</button>
+  <button onclick="hideSheet()">返回</button>`);
+}
+function startSeal(){
+  hideSheet();const lv=S.party[0].lv;const scale=1+(lv-20)*0.14;const b=ensureSealBoss();
+  const boss={name:b.name,emo:'👁️',hp:b.hp,maxHp:b.maxHp,atk:Math.floor(52*scale),def:Math.floor(22*scale),agi:16,boss:true,poison:0,stun:0,sealBoss:true};
+  const stones=SEAL_STONES.filter(st=>!b.stones[st.id]).map(st=>({name:st.n,emo:st.emo,hp:Math.floor(350*scale),maxHp:Math.floor(350*scale),atk:Math.floor(34*scale),def:Math.floor(60*scale),agi:12,poison:0,stun:0,stoneId:st.id}));
+  D={dungeon:{n:'封印戰',lv:lv,floors:1},floor:1,enemies:[boss,...stones],seal:true};
+  log(`🔮 封印鬆動了！${b.name} 現身（HP ${b.hp}/${b.maxHp}）！`,'sys');renderBattle();playerTurn();
+}
+function persistSeal(){
+  if(!D||!D.seal||!S.sealBoss)return;
+  const boss=D.enemies.find(e=>e.sealBoss);
+  if(boss&&boss.hp>0)S.sealBoss.hp=boss.hp;
+  D.enemies.forEach(e=>{if(e.stoneId&&e.hp<=0)S.sealBoss.stones[e.stoneId]=true;});
 }
 function showGuild(){
   if(!S.guild){
@@ -866,11 +902,21 @@ function startGuildBattle(){
 // ===== Home / 祭壇 / 許願泉 / 黑市 / 排名 =====
 function showHome(){
   const orbTxt=ORBS.map(o=>`${o.emo}${o.n}×${S.orbs[o.id]||0}`).join('　');
+  const dayNames=['週日','週一','週二','週三','週四','週五','週六'];
+  const today=new Date().getDay();
+  const calRows=[1,2,3,4,5,6,0].map(d=>{
+    const o=ORBS.find(x=>x.day===d);
+    const mark=d===today?' 👈 今天':d===(today+1)%7?'（明天）':'';
+    return `<div style="display:flex;justify-content:space-between;padding:3px 6px;border-radius:6px;${d===today?'background:rgba(255,215,106,.18);font-weight:700':''}"><span>${dayNames[d]}</span><span>${o?o.emo+' '+o.n+'（持有 '+(S.orbs[o.id]||0)+'）':'😴 寶玉休息日'}${mark}</span></div>`;
+  }).join('');
+  const missing=ORBS.filter(o=>(S.orbs[o.id]||0)<1);
+  const calCard=`<div class="card" style="margin-bottom:7px">📅 寶玉行事曆${calRows}<div style="color:#b9c6ff;font-size:12px;margin-top:5px">${missing.length?'離復活祭壇還差：'+missing.map(o=>o.emo+o.n).join('、'):'六色齊全，可以去復活祭壇奉獻了！'}</div></div>`;
   const seedBtns=Object.keys(SEEDS).map(k=>`<button ${(S.seeds[k]||0)>0?'':'disabled'} onclick="askUseSeed('${k}')">🌱 ${SEEDS[k].n}（${SEEDS[k].desc}）持有 ${S.seeds[k]||0}<small>對自己使用，永久提升</small></button>`).join('');
   showSheet(`<h2>🏠 Home 據點</h2>
   <div class="card" style="margin-bottom:7px">🔮 六寶玉：${orbTxt}<br>
-  <span style="color:#b9c6ff;font-size:12px">寶玉由任務寶箱掉落，顏色依星期決定（週一銀、週二紅、週三藍、週四綠、週五黃、週六紫）。集齊六色可在復活祭壇奉獻，喚醒鳳凰。</span></div>
+  <span style="color:#b9c6ff;font-size:12px">寶玉由任務寶箱掉落，顏色依星期決定（週一銀、週二紅、週三藍、週四綠、週五黃、週六紫）。集齊六色可在復活祭壇奉獻，喚醒鳳凰。</span></div>${calCard}
   <button onclick="askOfferOrbs()">🕊️ 復活祭壇：奉獻六寶玉</button>
+  ${S.phoenix?'<button onclick="showChallenges()">🐦‍🔥 鳳凰試煉（消耗六寶玉各 1 顆）</button>':''}
   <button onclick="showFountain()">⛲ 許願泉（SP 換能力）</button>
   <button onclick="showBlackMarket()">🌑 黑市（價格浮動）</button>
   <button ${S.party[0].jobChanges>=3?'':'disabled'} onclick="showSecretShop()">🔐 秘密商店（轉職 3 次解鎖）</button>
@@ -1019,7 +1065,10 @@ const TITLES=[
 {id:'t_tombola',n:'抽獎達人',desc:'抽獎 30 次',val:()=>S.tombolaDraws||0,goal:30},
 {id:'t_chal1',n:'挑戰者',desc:'挑戰任務通關 1 次',val:()=>S.challengeWins||0,goal:1},
 {id:'t_chalall',n:'全制霸',desc:'四種挑戰全部通關',val:()=>Object.keys(S.challengeCleared||{}).length,goal:4},
-{id:'t_chal10',n:'挑戰傳奇',desc:'挑戰任務通關 10 次',val:()=>S.challengeWins||0,goal:10}];
+{id:'t_chal10',n:'挑戰傳奇',desc:'挑戰任務通關 10 次',val:()=>S.challengeWins||0,goal:10},
+{id:'t_orbcollect',n:'六色寶玉收藏家',desc:'六色寶玉各持有 3 顆以上',val:()=>Math.min(...ORBS.map(o=>S.orbs[o.id]||0)),goal:3},
+{id:'t_phoenixtrial',n:'鳳凰試煉者',desc:'通過鳳凰試煉 3 次',val:()=>S.phoenixTrials||0,goal:3},
+{id:'t_sealparty',n:'慶典主角',desc:'封印成功並參加慶典 3 次',val:()=>S.sealWins||0,goal:3}];
 function titleById(id){return TITLES.find(t=>t.id===id);}
 function showTitles(){
   const unlocked=TITLES.filter(t=>t.val()>=t.goal).length;
@@ -1320,15 +1369,20 @@ const CHALLENGES=[
  {id:'fort',n:'🏰 鐵壁要塞',desc:'超高防禦的守衛，普通攻擊幾乎無效，用技能突破',reward:'獎牌 ×5＋隨機種子',
   foes:lv=>Array.from({length:2},(_,i)=>({name:'鐵壁守衛'+(i+1),emo:'🛡️',hp:Math.round(300+lv*25),maxHp:Math.round(300+lv*25),atk:Math.round(15+lv*1.8),def:Math.round(60+lv*4),agi:5,poison:0,stun:0}))},
  {id:'champ',n:'👑 最強冠軍',desc:'單挑強化版冠軍，全面型強敵',reward:'獎牌 ×10＋隨機飾品',
-  foes:lv=>[{name:'最強冠軍',emo:'👑',hp:Math.round(800+lv*60),maxHp:Math.round(800+lv*60),atk:Math.round(35+lv*3.5),def:Math.round(25+lv*2),agi:20,poison:0,stun:0}]}];
+  foes:lv=>[{name:'最強冠軍',emo:'👑',hp:Math.round(800+lv*60),maxHp:Math.round(800+lv*60),atk:Math.round(35+lv*3.5),def:Math.round(25+lv*2),agi:20,poison:0,stun:0}]},
+ {id:'phoenix',n:'🐦‍🔥 鳳凰試煉',desc:'神殿深層挑戰，入場消耗六寶玉各 1 顆',reward:'獎牌 ×15＋隨機飾品＋隨機種子',orbCost:true,
+  foes:lv=>[{name:'鳳凰化身',emo:'🐦‍🔥',hp:Math.round(1000+lv*70),maxHp:Math.round(1000+lv*70),atk:Math.round(38+lv*3.8),def:Math.round(28+lv*2.2),agi:22,poison:0,stun:0},
+  {name:'聖殿守衛',emo:'🛡️',hp:Math.round(400+lv*30),maxHp:Math.round(400+lv*30),atk:Math.round(20+lv*2),def:Math.round(35+lv*2.5),agi:8,poison:0,stun:0}]}];
 function showChallenges(){
   showSheet(`<h2>⚔️ 挑戰任務</h2>
   <p style="font-size:13px;color:#b9c6ff;margin-bottom:9px">特殊規則戰鬥，敵人強度隨隊伍等級成長。累計通關 ${S.challengeWins||0} 次。</p>`+
-  CHALLENGES.map((c,i)=>`<button onclick="startChallenge(${i})">${c.n}${S.challengeCleared&&S.challengeCleared[c.id]?' ✅':''}<small>${c.desc}・獎勵：${c.reward}</small></button>`).join('')+
+  CHALLENGES.map((c,i)=>`<button ${c.orbCost&&(!S.phoenix||ORBS.some(o=>(S.orbs[o.id]||0)<1))?'disabled':''} onclick="startChallenge(${i})">${c.n}${S.challengeCleared&&S.challengeCleared[c.id]?' ✅':''}<small>${c.desc}${c.orbCost&&!S.phoenix?'（需先喚醒鳳凰）':''}・獎勵：${c.reward}</small></button>`).join('')+
   '<button onclick="hideSheet()">返回</button>');
 }
 function startChallenge(i){
   const c=CHALLENGES[i];const lv=S.party[0].lv;
+  if(c.orbCost){if(!S.phoenix||ORBS.some(o=>(S.orbs[o.id]||0)<1)){log('六寶玉不足，無法進入鳳凰試煉。','sys');return;}
+    ORBS.forEach(o=>S.orbs[o.id]--);log('🔮 奉獻六寶玉各 1 顆，神殿深層之門開啟！','sys');}
   hideSheet();
   D={dungeon:{n:c.n,lv:lv,floors:1},floor:1,enemies:c.foes(lv),challenge:c.id};
   log(`⚔️ 挑戰開始：${c.n}！${c.desc}`,'sys');
@@ -1338,6 +1392,7 @@ function challengeReward(id){
   if(id==='sheep'){S.medals=(S.medals||0)+3;S.tickets=(S.tickets||0)+2;log('🏅 獎勵：小獎牌 ×3、抽獎券 ×2！','sys');}
   else if(id==='death'){S.medals=(S.medals||0)+5;S.gold+=3000;log('🏅 獎勵：小獎牌 ×5、金幣 3000G！','sys');}
   else if(id==='fort'){S.medals=(S.medals||0)+5;const sk=Object.keys(SEEDS)[Math.floor(Math.random()*5)];S.seeds[sk]=(S.seeds[sk]||0)+1;log(`🏅 獎勵：小獎牌 ×5、【${SEEDS[sk].n}】！`,'sys');}
+  else if(id==='phoenix'){S.medals=(S.medals||0)+15;const a=ACCESSORIES[Math.floor(Math.random()*ACCESSORIES.length)];S.inventory.acc.push(a.id);const sk=Object.keys(SEEDS)[Math.floor(Math.random()*5)];S.seeds[sk]=(S.seeds[sk]||0)+1;S.phoenixTrials=(S.phoenixTrials||0)+1;log(`🏅 獎勵：小獎牌 ×15、飾品【${a.n}】、【${SEEDS[sk].n}】！`,'sys');}
   else if(id==='champ'){S.medals=(S.medals||0)+10;const a=ACCESSORIES[Math.floor(Math.random()*ACCESSORIES.length)];S.inventory.acc.push(a.id);log(`🏅 獎勵：小獎牌 ×10、飾品【${a.n}】！`,'sys');}
 }
 // ===== 迷宮探索（原版風格 7x7 / 六版型 / 20 回合）=====
