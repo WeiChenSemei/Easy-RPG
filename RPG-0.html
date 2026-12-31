@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-<title>勇者口袋大冒險 - Endless Edition v2.0</title>
+<title>勇者口袋大冒險 - Endless Edition v3.8</title>
 <style>
 /* ============================================================
    區段：基礎外殼（v2.0 批次 A）
@@ -21,6 +21,19 @@ input,textarea{ font-size:16px; } /* iOS 聚焦不自動放大的門檻，全檔
 @keyframes vignette-pulse{ 0%,100%{opacity:.45} 50%{opacity:.85} }
 @keyframes bounce{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
 @keyframes pulse-anim{ 0%,100%{opacity:1} 50%{opacity:.55} }
+/* ---------- v3.1 M1：傷害浮字與受擊回饋 ---------- */
+@keyframes floatup{ 0%{opacity:0; transform:translateX(-50%) translateY(8px) scale(.8);} 15%{opacity:1;} 70%{opacity:1;} 100%{opacity:0; transform:translateX(-50%) translateY(-16px) scale(1);} }
+@keyframes hitflash{ 0%{filter:brightness(3.2) drop-shadow(0 0 18px rgba(255,255,255,.9));} 100%{filter:brightness(1);} }
+@keyframes hitshift{ 0%{transform:translateX(0);} 30%{transform:translateX(7px);} 60%{transform:translateX(-3px);} 100%{transform:translateX(0);} }
+@keyframes plshake{ 0%{transform:translateX(0);} 30%{transform:translateX(-4px);} 60%{transform:translateX(3px);} 100%{transform:translateX(0);} }
+@keyframes bossin{ 0%{opacity:0; transform:scale(.4); filter:brightness(3);} 55%{opacity:1; transform:scale(1.18); filter:brightness(1.6);} 100%{opacity:1; transform:scale(1); filter:brightness(1);} }
+@keyframes killfade{ 0%{opacity:.95; transform:scale(1.25); filter:brightness(2.4);} 100%{opacity:0; transform:scale(.7) translateY(10px); filter:brightness(.6);} }
+.float-zone{ position:relative; width:100%; height:52px; pointer-events:none; }
+.float-num{ position:absolute; left:50%; font-size:20px; line-height:22px; font-weight:900; white-space:nowrap; pointer-events:none; animation:floatup 1.25s ease-out forwards; text-shadow:0 0 4px #000,0 2px 2px #000; }
+.float-dmg{ color:#fca5a5; } .float-weak{ color:#facc15; font-size:26px; } .float-heal{ color:#4ade80; } .float-dot{ color:#d8b4fe; font-size:16px; } .float-miss{ color:#9ca3af; font-size:16px; } .float-kill{ color:#f87171; font-size:24px; }
+.float-zone-pl{ position:absolute; right:.75rem; top:1.9rem; width:45%; height:52px; pointer-events:none; z-index:25; } /* v3.5.1：狀態頭收緊後微調浮字區上緣，使其仍落在狀態頭範圍內 */
+.boss-seg{ position:absolute; top:0; bottom:0; width:2px; background:rgba(0,0,0,.7); z-index:2; }
+.town-summary{ border:1px solid #ca8a04; background:rgba(113,63,18,.35); color:#fef08a; border-radius:.25rem; padding:.5rem .75rem; font-weight:700; font-size:.875rem; line-height:1.5; }
 .hp-critical-vignette{ animation:vignette-pulse 1.4s ease-in-out infinite; box-shadow:inset 0 0 120px 30px rgba(220,38,38,.65); position:absolute; inset:0; z-index:40; pointer-events:none; }
 #app{ position:fixed; top:var(--app-top); left:0; right:0; height:var(--app-h); display:flex; justify-content:center; background:#000; }
 .app-col{ width:100%; max-width:32rem; height:100%; margin:0 auto; background:#000; color:#22c55e; display:flex; flex-direction:column; overflow:hidden; position:relative; user-select:none; -webkit-user-select:none; }
@@ -44,17 +57,22 @@ input,textarea{ font-size:16px; } /* iOS 聚焦不自動放大的門檻，全檔
 .sysbar button{ background:none; border:none; color:inherit; font-size:11px; font-weight:700; padding:0 .25rem; }
 .sysbar button:active{ transform:scale(.95); color:#fff; }
 /* ---------- 狀態頭 ---------- */
-.status-head{ flex-shrink:0; min-height:115px; border-bottom:2px solid #166534; padding:.375rem .75rem; background:linear-gradient(to bottom,#111827,#030712); display:flex; flex-direction:column; justify-content:space-between; z-index:20; line-height:1.25; }
+.status-head{ flex-shrink:0; border-bottom:2px solid #166534; padding:.25rem .75rem; background:linear-gradient(to bottom,#111827,#030712); display:flex; flex-direction:column; justify-content:flex-start; z-index:20; line-height:1.25; } /* v3.5.1 版面小修：移除 min-height:115px（內容僅約 90px，舊版被 space-between 攤鬆約 25px）＋padding 收緊，高度改由內容決定（約 82px） */
 /* ---------- 主區域 ---------- */
 .main-area{ flex:1; min-height:0; display:flex; flex-direction:column; padding:.375rem; gap:.375rem; background:#000; }
-.board-box{ flex-shrink:0; height:280px; background:#000; display:flex; justify-content:center; align-items:center; overflow:hidden; position:relative; border:1px solid #14532d; border-radius:.25rem; }
+.board-box{ flex:0 1 auto; height:280px; min-height:190px; background:#000; display:flex; justify-content:center; align-items:center; overflow:hidden; position:relative; border:1px solid #14532d; border-radius:.25rem; } /* v3.5.1 版面小修：高度不足時由棋盤等比微縮（下限 190px），不再擠壓紀錄框 */
 .map-grid{ display:grid; width:100%; height:100%; padding:.25rem; border-radius:.125rem; }
 .map-cell{ display:flex; align-items:center; justify-content:center; font-size:1.25rem; }
+/* ---------- v3.4 M3：棋盤主題外框與環境 emoji（邊框帶在棋盤格之外，不佔可玩格、pointer-events:none 不擋操作） ---------- */
+.map-frame{ position:relative; width:100%; height:100%; border:2px solid #14532d; border-radius:.375rem; padding:.95rem; background:#050807; display:flex; box-sizing:border-box; }
+.map-frame .map-grid{ flex:1 1 auto; width:auto; height:auto; min-width:0; min-height:0; }
+.map-amb{ position:absolute; left:50%; transform:translateX(-50%); display:flex; gap:.4rem; font-size:.78rem; line-height:1; pointer-events:none; z-index:6; opacity:.95; }
+.map-amb-top{ top:.2rem; } .map-amb-bottom{ bottom:.2rem; }
 @media(min-width:640px){ .map-cell{ font-size:1.875rem; } }
-.log-box{ flex:1; min-height:0; border:1px solid #166534; background:#030712; border-radius:.25rem; position:relative; display:flex; flex-direction:column; overflow:hidden; }
+.log-box{ flex:1 1 0px; min-height:84px; border:1px solid #166534; background:#030712; border-radius:.25rem; position:relative; display:flex; flex-direction:column; overflow:hidden; } /* v3.5.1 版面小修：紀錄框保底 84px（邊框 2＋展開列 19＋捲動 padding 16＋完整 2 行 46），flex 剩餘高度不足時先縮棋盤 */
 .log-scroll{ flex:1; padding:.5rem; font-size:.875rem; line-height:1.5; cursor:pointer; }
 @media(min-width:640px){ .log-scroll{ font-size:1rem; } }
-.log-hint{ position:absolute; top:.25rem; right:.25rem; font-size:10px; color:#4b5563; font-weight:700; background:rgba(0,0,0,.8); padding:.125rem .375rem; border-radius:.25rem; pointer-events:none; }
+.log-foot{ flex-shrink:0; text-align:right; font-size:10px; color:#4b5563; font-weight:700; background:rgba(0,0,0,.35); padding:.125rem .375rem; border-top:1px solid #14532d; cursor:pointer; } /* v3.5.1 版面小修：「點擊展開全紀錄」由浮在文字上的絕對定位 chip 改為紀錄框底部獨立一列，永不遮字；點按行為同 logOpen */
 /* ---------- 底部控制 ---------- */
 .controls{ flex-shrink:0; min-height:150px; border-top:2px solid #166534; padding:.375rem; background:linear-gradient(to top,#030712,#000); padding-bottom:.75rem; z-index:10; }
 @media(min-width:640px){ .controls{ min-height:160px; padding-bottom:.5rem; } }
@@ -70,9 +88,105 @@ input,textarea{ font-size:16px; } /* iOS 聚焦不自動放大的門檻，全檔
 <script>
 'use strict';
 /* ============================================================
-   《勇者口袋大冒險 - Endless Edition》v2.0
+   《勇者口袋大冒險 - Endless Edition》v3.8
    原版（RPG-0.html）：Gemini 作，框架版＋外部函式庫即時編譯
-   v2.0：原生 Vanilla JS 重寫，邏輯/數值/存檔格式與原版 1:1
+   v2.0：原生 Vanilla JS 重寫，邏輯/數值/存檔格式與原版 1:1（紀念版，凍結）
+   v3.0：Muse Remake 第一批「戰鬥地基」——僅 D1（Boss 攻擊漸進下修＋Boss 單擊傷害上限 40% 最大 HP）、
+         D2（普攻改 DEF×0.5 減算）、D9（敵方控制改 1 回合＋玩家控制抗性）、D5b（無盡 Boss 成長 1.10→1.08）；
+         其餘數值/系統/存檔結構與 v2.0 相同，v2.0 存檔可直接讀
+   v3.1：Muse Remake 第二批「表現層＋批量操作」——僅 M1（傷害浮字＋受擊回饋）、M4（Boss 登場式＋HP 段位刻度）、
+         M5（戰鬥速度 ×1/×2/跳過，偏好存 localStorage 不進存檔）、D5a（強化/職業升級 ×10 與買滿批量）、
+         stunImmune 修復（玩家/敵人暈眩抗性改回合結束扣減，原版設置即扣回從未生效）；
+         其餘數值/系統/存檔結構與 v3.0 相同，v3.0 存檔可直接讀
+   v3.2：Muse Remake 第三批「存檔現代化」——僅存檔系統：全自動存檔（render 後指紋比對、髒了才寫、安靜無提示）、
+         檢查點制（進度即時存；檢查點快照於回城鎮/進新樓層更新；死亡改為在檢查點醒來、進度不回滾、無懲罰）、
+         地圖入檔根治 D11（樓層/地圖/座標隨存檔保存還原，不再讀檔重骰）、移除手動存/讀鈕（START 改自動偵測繼續冒險、
+         有存檔時新遊戲需二次確認防覆蓋）；存檔 payload 升級為帶版本欄位 v2 結構（key 不變、舊格式裸物件自動遷移）、
+         繼承碼公式不變（仍只匯出人物進度）；其餘數值/系統與 v3.1 相同，v3.1 存檔與繼承碼可直接讀
+   v3.3：Muse Remake 第四批「職業平衡推薦案」（依 BALANCE-REVIEW 推薦案）——僅四支槓桿：
+         B1 物理技能改扣半額 DEF（加回半額，與普攻/魔法統一；修 v3.0 只修普攻漏改技能的不一致）、
+         B2 墊底物理技倍率補強（奮力一擊 1.5→2.0、聖十字斬 2.5→3.0、狂暴 3.0→3.5、狙擊 2.0→2.6、
+         魔法劍 1.5→2.2、盾擊 1.0→1.4、雙連擊每段 1.2→1.4）、魔法基底 Lv×8→×6（ATK×0.8 不動）、
+         無盡 Boss 弱點改 m/s 依樓層奇偶輪替（偶數層 m、奇數層 s；14 圖固定 Boss 弱點不動）；
+         存檔格式/key/繼承碼與其餘系統皆與 v3.2 相同，v3.2 存檔可直接讀
+   v3.4：Muse Remake 第五批「地圖美術批」——僅 M6＋M3 兩項，零玩法/零數值/零地圖生成邏輯：
+         M6 地板去 ASCII 化（草格改淡綠點紋背景、平地留空，棋盤不再出現地板用 " 與 . 字元）；
+         M3 主題辨識包（THEMES 擴充 grad 漸層/accent 強調色/amb 環境 emoji：地板改主題漸層、
+         棋盤外框以強調色描邊並在邊框帶上下置專屬環境 emoji、紀錄關鍵字與 Boss 名牌共用強調色、
+         牆格改以主題牆 emoji 呈現、無盡樓層改依樓層決定性輪換完整主題取代 ALL_WALLS 逐格隨機挑選）；
+         存檔格式/key/繼承碼與其餘系統皆與 v3.3 相同，v3.3 存檔可直接讀
+   v3.5：Muse Remake 第六批「經濟批」——僅 D3＋D6＋D10 三項：
+         D3 金屬史萊姆改造（脫離 0%/100% 彩票）：HP 15→5、逃跑率 50%→30%/回合、物理命中率 20%→60%
+         （命中仍只削最低晶片傷 1、DEF 99999 不動、魔法仍無效），迴力鏢改必中固定 3 傷（非必殺，兩擊可解），
+         XP/金幣改錨同圖 Boss 的 2.5 倍（原 XP 為 5000×1.5^(圖-1) 不封頂、金幣為其一半）；
+         D6 寶箱金改錨敵人金：期望 ≈ 同圖敵人平均金 ×10 × 1.04^(無盡層)，隨機形狀維持原相對分布
+         （原為 24.5×1.3^(圖-1)，無盡第 30 層單箱期望約 194 萬 G 的印鈔曲線退場）；
+         D10 城鎮新增裝備商：販售目前進度當 tier 白裝（tier 公式與掉落一致 min(7, ceil(圖/2))），
+         定價＝賣價 ×3.5 取整，買入進背包、可重複購買（補品定位、無限供應），走既有背包/裝備流程；
+         存檔格式/key/繼承碼與其餘系統皆與 v3.4 相同（裝備商不需新存檔欄位），v3.4 存檔可直接讀
+   v3.5.1：版面小修批（純 CSS/版面，零玩法/零數值）——Chen 實機截圖回饋：試玩空間內嵌高度（約 618px）下
+         紀錄框被擠成約 22px 細縫、首行字被切一半。根因：紀錄框是整欄唯一 flex 吸收者（min-height:0），
+         固定消費者合計約 595px（系統列 31＋狀態頭 115＋棋盤 280＋控制區 150＋主區 padding/gap 18）；
+         狀態頭 min-height:115px 又比其內容（約 90px）多約 25px、被 space-between 攤鬆。修法：
+         狀態頭移除 min-height、padding/列距收緊（約 115→82px，字體不動）；紀錄框保底 min-height:84px
+         （完整 2 行＋展開列不遮字——「點擊展開全紀錄」由浮字 chip 改為框底獨立列）；高度不足改由棋盤
+         等比微縮吸收（flex shrink，下限 190px）；其餘系統/存檔/文案皆與 v3.5 相同，v3.5 存檔可直接讀
+   v3.6：Muse Remake 第七批「小修包」——僅 D8a＋D7＋D13＋D16 四項（D8b 遞減不做）：
+         D8a 資訊透明化（純顯示）：職業資訊窗加「本職業技能威力 ＋X%（每級 +5%）」；技能資訊窗顯示實際倍率
+         （基礎倍率 ×(1＋來源職業等級加成)，與 doCombat 共用 skillJobMult 同源計算；「+」版差異一併標明）；
+         D7 強化退費：賣出已強化裝備且為最後一件持有時，退還累計強化投資 50%（投資額由費用表反推
+         upgInvestFor，與 eqUpgOnce 逐級扣款同源），退費後該裝備強化等級歸零（防同一投資重複退費），
+         賣出訊息明示拆分；D13 DoT 三系分化：中毒改 5 回合（每 tick 最大 HP 5% 不變，總量 25% 反超燃燒 24%）、
+         流血改按施放者攻擊力 25%/tick（ tick 值於施加時快照存入 st.bleedTick，敵我同公式）、燃燒維持 3 回合 8%；
+         D16 小修打包：圖 1 敵人 XP ×2（開局節奏，Lv.2→3 約 9 場→約 4.5 場；經驗曲線與他圖資料不動）、
+         弱點識破顯示（首次弱點命中後敵人卡顯示弱點標籤，紀錄存 p.seenWeak 選填欄位、繼承碼不含、匯入後為空）、
+         城鎮升級費用顯示改讀 jobUpgCost 共用 helper（與扣款單一真相，消除 tier 混算）、
+         變賣「裝備中」標籤改「另有一件裝備中」且變賣列詳情改以背包語意開啟（修 VERIFY 疑點 1/2）；
+         存檔 key/繼承碼編碼公式不變，v3.5.1 存檔可直接讀（seenWeak 缺欄位自動補空清單）
+   v3.6.1：版面 bug 修復批（純 CSS/版面，零玩法/零數值/零文案）——Chen 實機回報：狀態面板【目前裝備】
+         三格列最右的飾品格出框（中字體凸出黑框、大字體大半被切）。根因：grid 的 1fr 軌道下限是
+         minmax(auto,1fr) 的 min-content，格內品名又是 nowrap，最長品名（圖示＋品名＋強化值）的
+         min-content 總和在中/大字體下超過容器寬，軌道無法收縮、溢出落在最右格；品名原有的
+         text-overflow:ellipsis 也因此永遠等不到被壓縮的寬度、從未生效。修法：裝備格 grid 改
+         repeat(3,minmax(0,1fr))＋格鈕 min-width:0，品名改可折行（overflow-wrap:anywhere，資訊全顯、
+         不以省略號吞掉強化值）。同類掃描另查出城鎮職業格（grid 1fr 1fr＋目前職業列三顆不折行按鈕）
+         在大字體下同病（min-content 總和超容器、會被 board-box 裁切）：grid 改 repeat(2,minmax(0,1fr))、
+         格加 min-width:0＋flex-wrap（放不下時按鈕組整組換到格內第二列）、目前職業按鈕組內部亦可折行。
+         其餘多格列逐一量測無病（詳 VERIFY-v3.6.1）；存檔/系統皆與 v3.6 相同，v3.6 存檔可直接讀
+   v3.6.2：捲動偏移修復批（純捲動行為，零玩法/零數值/零版面樣式）——承 VERIFY-v3.6.1 §4 判讀：
+         面板標題上半截被切不是排版擠壓，而是 render() 跨重繪無條件還原各 [data-scroll] 容器的
+         scrollTop，使「上一個畫面留下的捲動位置」被帶進不相干的畫面（實例：戰鬥魔法格與特技格
+         共用 data-scroll="cskills"，在魔法格捲動後切到特技格會帶著同一偏移開局；面板關閉重開、
+         場景切換後亦無「首次開啟」概念）。修法：render() 為每個捲動容器比對「面板身分」
+         （scrollViewId：cskills 含 cMenu 以分魔法/特技，其餘 key 本身即面板 id），身分與上次
+         不同、或該容器上次重繪不在畫面中（首次開啟/關閉重開/經 START・GAMEOVER 場景）→
+         scrollTop 歸零；身分相同（同面板內買賣/使用/切字體/開關子彈窗等重繪）→ 照舊還原，
+         保留「清單操作後不跳位」的既定偏好。身分紀錄只存模組變數 scrollViews，不進存檔；
+         log 容器維持捲到底行為不動；其餘系統/存檔皆與 v3.6.1 相同，v3.6.1 存檔可直接讀
+   v3.7：Muse Remake 第八批「收尾批」——僅 D4＋D12＋D14 三項（D15 不做、M7–M10 不做，皆已結案）：
+         D4 死亡懲罰（輕量版）：死亡時扣身上金幣 15%（floor 取整），死亡訊息明示扣款額（金幣 0 時
+         不扣也不顯示）；不扣等級/裝備/藥水，v3.2 檢查點復活規則（進度不回滾）不變，T 格回城與
+         BOT 緊急回城維持免費；BOT 死亡走同一 doCombat 死亡路徑、同規則；deaths 計數維持。
+         D12 初心者彩蛋可視化＋降價：初心者資訊窗 JLv 50 起顯示隱藏進度提示「還差 X 級，體內有股
+         力量在累積…」（X＝99−目前 JLv，JLv<50 不顯示），覺醒後（JLv 99）加註力量跨職業仍生效
+         （p_ult 為被動、getPsvMult 只看技能清單，本與目前職業無關，此為明示既有行為）；
+         初心者單級價改階梯封頂（僅 nov，其他職業公式不動）：Lv.1–20 照 cl×100、Lv.21–50 封頂
+         2,000、Lv.51–98 封頂 2,500，升滿總價 485,100→201,000；費用仍走 jobUpgCost 單一真相、
+         以「下一級現行價」即時計算，已升級中的存檔不追溯改價、不跳級；覺醒條件 JLv 99 不變。
+         D14 冥想限制（報告第一方案）：冥想改每場戰鬥限 2 次，回復效果不變（+20 MP；「+」版
+         +50 MP＋20% HP）；第 3 次起在 doCombat 入口擋下並提示、不消耗回合；計次只存模組變數
+         medUsed（不進存檔），於 move() 進入新戰鬥時歸零、戰鬥結束自然失效；冥想僅能在戰鬥中
+         施放（地圖上無施放技能路徑，盤點詳 VERIFY-v3.7），故無地圖側場次問題；BOT 的
+         evalAutoSkill 同步尊重上限（達上限不再選冥想，避免空轉）；技能說明文同步註明每場限 2 次。
+         存檔 key/繼承碼/payload 結構不變，v3.6.2 存檔可直接讀
+   v3.8：Muse Remake 第九批（最終批）「D8b 職業倍率軟上限」——DESIGN-REVIEW 全表最後一項：
+         技能傷害的來源職業等級倍率改軟上限：30 級前每級 +5% 不變，30 級後每級改 +1%
+         （倍率 = 1 + min(JLv−1, 29)×0.05 + max(0, JLv−30)×0.01；JLv 30 → ×2.45 不變、
+         JLv 99 → ×3.14（舊 ×5.90）、無盡 JLv 470 → ×6.85（舊 ×24.5））。公式收在唯一來源
+         jobLvlMult()，doCombat 結算（skillJobMult）與職業/技能資訊窗顯示皆讀它、不另寫第二份；
+         D8a 顯示同步：職業資訊窗的「＋X%」改由 jobLvlMult 即時計算（X 為目前等級實際加成），
+         括號註明遞減規則。倍率為即時計算、不入存檔，舊存檔 JLv 直接套新公式；
+         其餘數值/系統/存檔 key/繼承碼皆與 v3.7 相同，v3.7 存檔可直接讀
    區段索引：
      1. 資料表（原版原樣搬移）  2. 全域狀態  3. 衍生數值
      4. 存檔/繼承碼  5. 資訊彈窗資料  6. 敵人/地圖生成
@@ -83,26 +197,27 @@ input,textarea{ font-size:16px; } /* iOS 聚焦不自動放大的門檻，全檔
 /* ---------- 區段 1：資料表（與原版逐字相同） ---------- */
 const MAP_W = 14; const MAP_H = 9;
 
+/* v3.4 M3：THEMES 擴充三欄——grad[地板漸層 淺→深]、accent[強調色：紀錄關鍵字/Boss 名牌/棋盤外框共用]、amb[專屬環境 emoji 1–2 個，只裝飾棋盤邊框帶]；原有 name/bg/wall/wallBg/floorBg 欄位與原版逐字不動 */
 const THEMES = {
-  1: { name: '史萊姆草原', bg: 'bg-green-500', wall: '🌲', wallBg: 'bg-green-800', floorBg: 'bg-green-600' },
-  2: { name: '烈日沙漠', bg: 'bg-yellow-400', wall: '🌵', wallBg: 'bg-yellow-700', floorBg: 'bg-yellow-600' },
-  3: { name: '焦熱火山', bg: 'bg-red-800', wall: '🌋', wallBg: 'bg-red-950', floorBg: 'bg-red-900' },
-  4: { name: '極寒冰谷', bg: 'bg-cyan-800', wall: '🧊', wallBg: 'bg-cyan-950', floorBg: 'bg-cyan-900' },
-  5: { name: '幽暗森林', bg: 'bg-emerald-900', wall: '🌳', wallBg: 'bg-emerald-950', floorBg: 'bg-emerald-800' },
-  6: { name: '腐敗沼澤', bg: 'bg-lime-900', wall: '🌿', wallBg: 'bg-lime-950', floorBg: 'bg-lime-800' },
-  7: { name: '廢棄礦坑', bg: 'bg-stone-700', wall: '🪨', wallBg: 'bg-stone-900', floorBg: 'bg-stone-800' },
-  8: { name: '靜謐湖泊', bg: 'bg-blue-800', wall: '🌊', wallBg: 'bg-blue-950', floorBg: 'bg-blue-900' },
-  9: { name: '迷霧高山', bg: 'bg-slate-600', wall: '⛰️', wallBg: 'bg-slate-800', floorBg: 'bg-slate-700' },
-  10:{ name: '死亡墓地', bg: 'bg-zinc-900', wall: '🪦', wallBg: 'bg-zinc-950', floorBg: 'bg-zinc-800' },
-  11:{ name: '荒蕪古城', bg: 'bg-orange-950', wall: '🏛️', wallBg: 'bg-black', floorBg: 'bg-orange-900' },
-  12:{ name: '鋼鐵要塞', bg: 'bg-gray-800', wall: '🧱', wallBg: 'bg-gray-950', floorBg: 'bg-gray-900' },
-  13:{ name: '浮空島嶼', bg: 'bg-sky-600', wall: '☁️', wallBg: 'bg-sky-800', floorBg: 'bg-sky-700' },
-  14:{ name: '虛空神殿', bg: 'bg-fuchsia-900', wall: '🌌', wallBg: 'bg-fuchsia-950', floorBg: 'bg-fuchsia-800' },
+  1: { name: '史萊姆草原', bg: 'bg-green-500', wall: '🌲', wallBg: 'bg-green-800', floorBg: 'bg-green-600', grad: ['#22c55e', '#14532d'], accent: '#4ade80', amb: ['🌼', '🦋'] },
+  2: { name: '烈日沙漠', bg: 'bg-yellow-400', wall: '🌵', wallBg: 'bg-yellow-700', floorBg: 'bg-yellow-600', grad: ['#eab308', '#713f12'], accent: '#fde047', amb: ['☀️', '🐪'] },
+  3: { name: '焦熱火山', bg: 'bg-red-800', wall: '🌋', wallBg: 'bg-red-950', floorBg: 'bg-red-900', grad: ['#b91c1c', '#450a0a'], accent: '#fb923c', amb: ['🔥', '💨'] },
+  4: { name: '極寒冰谷', bg: 'bg-cyan-800', wall: '🧊', wallBg: 'bg-cyan-950', floorBg: 'bg-cyan-900', grad: ['#0891b2', '#083344'], accent: '#22d3ee', amb: ['❄️', '🌨️'] },
+  5: { name: '幽暗森林', bg: 'bg-emerald-900', wall: '🌳', wallBg: 'bg-emerald-950', floorBg: 'bg-emerald-800', grad: ['#059669', '#022c22'], accent: '#34d399', amb: ['🍄', '🦉'] },
+  6: { name: '腐敗沼澤', bg: 'bg-lime-900', wall: '🌿', wallBg: 'bg-lime-950', floorBg: 'bg-lime-800', grad: ['#65a30d', '#1a2e05'], accent: '#a3e635', amb: ['🪷', '🐸'] },
+  7: { name: '廢棄礦坑', bg: 'bg-stone-700', wall: '🪨', wallBg: 'bg-stone-900', floorBg: 'bg-stone-800', grad: ['#57534e', '#1c1917'], accent: '#fbbf24', amb: ['⛏️', '💎'] },
+  8: { name: '靜謐湖泊', bg: 'bg-blue-800', wall: '🌊', wallBg: 'bg-blue-950', floorBg: 'bg-blue-900', grad: ['#2563eb', '#172554'], accent: '#60a5fa', amb: ['🐚', '🫧'] },
+  9: { name: '迷霧高山', bg: 'bg-slate-600', wall: '⛰️', wallBg: 'bg-slate-800', floorBg: 'bg-slate-700', grad: ['#64748b', '#1e293b'], accent: '#e2e8f0', amb: ['🌫️', '🏔️'] },
+  10:{ name: '死亡墓地', bg: 'bg-zinc-900', wall: '🪦', wallBg: 'bg-zinc-950', floorBg: 'bg-zinc-800', grad: ['#3f3f46', '#09090b'], accent: '#c084fc', amb: ['🕸️', '🕯️'] },
+  11:{ name: '荒蕪古城', bg: 'bg-orange-950', wall: '🏛️', wallBg: 'bg-black', floorBg: 'bg-orange-900', grad: ['#9a3412', '#431407'], accent: '#fdba74', amb: ['📜', '⏳'] },
+  12:{ name: '鋼鐵要塞', bg: 'bg-gray-800', wall: '🧱', wallBg: 'bg-gray-950', floorBg: 'bg-gray-900', grad: ['#4b5563', '#030712'], accent: '#93c5fd', amb: ['🔩', '🛠️'] },
+  13:{ name: '浮空島嶼', bg: 'bg-sky-600', wall: '☁️', wallBg: 'bg-sky-800', floorBg: 'bg-sky-700', grad: ['#0ea5e9', '#075985'], accent: '#7dd3fc', amb: ['🌈', '🕊️'] },
+  14:{ name: '虛空神殿', bg: 'bg-fuchsia-900', wall: '🌌', wallBg: 'bg-fuchsia-950', floorBg: 'bg-fuchsia-800', grad: ['#a21caf', '#4a044e'], accent: '#f0abfc', amb: ['🔮', '✨'] },
 };
 const ALL_WALLS = ['🌲', '🌵', '🌋', '🧊', '🌳', '🌿', '🪨', '🌊', '⛰️', '🪦', '🏛️', '🧱', '☁️', '🌌'];
 
 const ENEMIES = {
-  1: [{n:'綠史萊姆',hp:25,atk:5,def:1,xp:5,g:3,e:'💧',weak:'m'},{n:'毒蛇',hp:20,atk:8,def:0,xp:8,g:5,e:'🐍',sp:'poison',weak:'s'},{n:'吸血蝙蝠',hp:30,atk:10,def:0,xp:12,g:5,e:'🦇',sp:'lifesteal',weak:'s'}],
+  1: [{n:'綠史萊姆',hp:25,atk:5,def:1,xp:10,g:3,e:'💧',weak:'m'},{n:'毒蛇',hp:20,atk:8,def:0,xp:16,g:5,e:'🐍',sp:'poison',weak:'s'},{n:'吸血蝙蝠',hp:30,atk:10,def:0,xp:24,g:5,e:'🦇',sp:'lifesteal',weak:'s'}], /* v3.6 D16a：圖 1 敵人 XP ×2（5/8/12→10/16/24）——開局 Lv.2→3 那一級約 9 場→約 4.5 場；只動圖 1 三個數字，經驗曲線 getExpReq 與他圖資料不動 */
   2: [{n:'毒蠍子',hp:65,atk:18,def:5,xp:25,g:15,e:'🦂',sp:'poison',weak:'m'},{n:'木乃伊',hp:95,atk:15,def:10,xp:35,g:20,e:'🧟',weak:'m'},{n:'人魚',hp:70,atk:22,def:8,xp:30,g:18,e:'🧜‍♀️',sp:'sleep',weak:'s'}],
   3: [{n:'火妖',hp:130,atk:35,def:10,xp:60,g:40,e:'🔥',sp:'burn',weak:'m'},{n:'地獄犬',hp:160,atk:45,def:15,xp:80,g:50,e:'🐺',weak:'s'},{n:'惡魔',hp:220,atk:55,def:25,xp:120,g:80,e:'👿',weak:'m'}],
   4: [{n:'冰雪史萊姆',hp:280,atk:75,def:30,xp:150,g:100,e:'🧊',sp:'freeze',weak:'m'},{n:'狂暴雪人',hp:380,atk:85,def:45,xp:180,g:120,e:'⛄',sp:'stun',weak:'m'},{n:'冰晶鳥',hp:300,atk:100,def:20,xp:160,g:110,e:'❄️',weak:'s'}],
@@ -151,27 +266,27 @@ const SKILLS = {
   m_bliz: { n: '暴風雪', t: 'm', oj: 'mag', mp: 25, e:'❄️', d: '造成大範圍魔法傷害', mul: 2.5 }, 
   m_holy: { n: '神聖之光', t: 'm', oj: 'clr', mp: 20, e:'🌟', d: '對邪惡造成強大重擊', mul: 3.0 },
   m_drain: { n: '吸取生命', t: 'm', oj: 'mgk', mp: 12, e:'🧛', d: '造成傷害並吸取50%生命', mul: 1.0, ls: 0.5 },
-  m_pois: { n: '猛毒咒', t: 'm', oj: 'asn', mp: 12, e:'🤢', d: '造成微量傷害，使敵人中毒3回合', mul: 0.5, eff: 'poison', trn: 3 },
+  m_pois: { n: '猛毒咒', t: 'm', oj: 'asn', mp: 12, e:'🤢', d: '造成微量傷害，使敵人中毒5回合（每回合最大HP的5%，總量超越燃燒）', mul: 0.5, eff: 'poison', trn: 5 }, /* v3.6 D13：中毒 3→5 回合（每 tick 5% 不變，總量 15%→25% 反超燃燒 24%，成形較慢） */
   m_slp: { n: '催眠曲', t: 'm', oj: 'mag', mp: 15, e:'💤', d: '使敵人沉睡2回合 (被打會醒)', mul: 0, eff: 'sleep', trn: 2 },
   m_frz: { n: '冰凍術', t: 'm', oj: 'mgk', mp: 20, e:'🧊', d: '魔法傷害並凍結敵人2回合', mul: 1.5, eff: 'freeze', trn: 2 },
   m_cure: { n: '淨化術', t: 'm', oj: 'clr', mp: 15, e:'✨', d: '解除自身所有異常狀態', isCure: true },
   m_heal: { n: '治癒術', t: 'm', oj: 'clr', mp: 10, e:'💚', d: '恢復自身 50% 最大HP', isHeal: 0.5 },
-  m_met: { n: '隕石術', t: 'm', oj: 'wiz', mp: 35, e:'☄️', d: '召喚隕石造成毀滅傷害並附加燃燒', mul: 3.5, eff: 'burn', trn: 3 }, 
+  m_met: { n: '隕石術', t: 'm', oj: 'wiz', mp: 35, e:'☄️', d: '召喚隕石造成毀滅傷害並附加燃燒3回合（每回合最大HP的8%，爆發最高）', mul: 3.5, eff: 'burn', trn: 3 }, 
   m_hwa: { n: '聖療術', t: 'm', oj: 'bis', mp: 25, e:'👼', d: '完全恢復HP並解除所有異常', isHeal: 1.0, isCure: true }, 
 
-  s_hev: { n: '奮力一擊', t: 's', oj: 'war', mp: 8, e:'💥', d: '1.5 倍的物理傷害', mul: 1.5 }, 
-  s_multi: { n: '雙連擊', t: 's', oj: 'thf', mp: 12, e:'⚔️', d: '連續造成兩次傷害', mul: 1.2, hits: 2 },
-  s_crs: { n: '聖十字斬', t: 's', oj: 'pal', mp: 15, e:'✝️', d: '造成物理與神聖雙重高傷', mul: 2.5, flat: 20 }, 
-  s_mgsw: { n: '魔法劍', t: 's', oj: 'mgk', mp: 18, e:'🗡️', d: '附魔武器，造成破壞性傷害', mul: 1.5, lvlFlat: 5 },
+  s_hev: { n: '奮力一擊', t: 's', oj: 'war', mp: 8, e:'💥', d: '2.0 倍的物理傷害', mul: 2.0 }, /* v3.3 平衡 B2：mul 1.5→2.0 */
+  s_multi: { n: '雙連擊', t: 's', oj: 'thf', mp: 12, e:'⚔️', d: '連續造成兩次傷害', mul: 1.4, hits: 2 }, /* v3.3 平衡 B2：每段 mul 1.2→1.4 */
+  s_crs: { n: '聖十字斬', t: 's', oj: 'pal', mp: 15, e:'✝️', d: '造成物理與神聖雙重高傷', mul: 3.0, flat: 20 }, /* v3.3 平衡 B2：mul 2.5→3.0 */
+  s_mgsw: { n: '魔法劍', t: 's', oj: 'mgk', mp: 18, e:'🗡️', d: '附魔武器，造成破壞性傷害', mul: 2.2, lvlFlat: 5 }, /* v3.3 平衡 B2：mul 1.5→2.2 */
   s_asn: { n: '暗殺', t: 's', oj: 'nin', mp: 20, e:'🩸', d: '20% 機率一擊必殺', mul: 2.0, instakill: 0.2 },
   s_stl: { n: '偷竊', t: 's', oj: 'thf', mp: 5, e:'🖐️', d: '造成傷害並偷取金幣', mul: 0.5, steal: true },
-  s_stun: { n: '盾擊', t: 's', oj: 'pal', mp: 10, e:'🛡️', d: '造成傷害並暈眩敵人1回合', mul: 1.0, eff: 'stun', trn: 1 },
-  s_bld: { n: '撕裂', t: 's', oj: 'nin', mp: 12, e:'🩸', d: '造成傷害並使敵人流血3回合', mul: 1.2, eff: 'bleed', trn: 3 },
+  s_stun: { n: '盾擊', t: 's', oj: 'pal', mp: 10, e:'🛡️', d: '造成傷害並暈眩敵人1回合', mul: 1.4, eff: 'stun', trn: 1 }, /* v3.3 平衡 B2：mul 1.0→1.4 */
+  s_bld: { n: '撕裂', t: 's', oj: 'nin', mp: 12, e:'🩸', d: '造成傷害並使敵人流血3回合（每回合為施放者攻擊力的25%，隨裝備成長）', mul: 1.2, eff: 'bleed', trn: 3 }, /* v3.6 D13：流血 tick 改按施放者 ATK 比例（見 BLEED_ATK_RATIO），回合數不動 */
   s_chk: { n: '查克拉', t: 's', oj: 'mnk', mp: 10, e:'🧘‍♂️', d: '恢復 20% HP/MP 並解除異常', isCure: true, isHeal: 0.2, healMp: 0.2 },
-  s_ramp: { n: '狂暴', t: 's', oj: 'zer', mp: 15, e:'💢', d: '造成3倍物理傷害，但承受部分反傷', mul: 3.0, recoil: 0.15 }, 
-  s_snp: { n: '狙擊', t: 's', oj: 'rgr', mp: 18, e:'🏹', d: '精準射擊高傷，高機率暈眩', mul: 2.0, eff: 'stun', trn: 1 }, 
+  s_ramp: { n: '狂暴', t: 's', oj: 'zer', mp: 15, e:'💢', d: '造成3.5倍物理傷害，但承受部分反傷', mul: 3.5, recoil: 0.15 }, /* v3.3 平衡 B2：mul 3.0→3.5 */
+  s_snp: { n: '狙擊', t: 's', oj: 'rgr', mp: 18, e:'🏹', d: '精準射擊高傷，高機率暈眩', mul: 2.6, eff: 'stun', trn: 1 }, /* v3.3 平衡 B2：mul 2.0→2.6 */
   s_def: { n: '防禦', t: 's', oj: 'nov', mp: 0, e:'🛡️', d: '本回合受到的傷害減半', special: 'def' }, 
-  s_med: { n: '冥想', t: 's', oj: 'nov', mp: 0, e:'🧘', d: '瞬間恢復 20 點 MP', special: 'med' },
+  s_med: { n: '冥想', t: 's', oj: 'nov', mp: 0, e:'🧘', d: '瞬間恢復 20 點 MP（每場戰鬥限 2 次）', special: 'med' },
 
   p_hp: { n: '強壯', t: 'p', e:'💪', d: '最大 HP 提升 20%' }, p_mp: { n: '魔力覺醒', t: 'p', e:'🧠', d: '最大 MP 提升 20%' },
   p_def: { n: '鐵壁', t: 'p', e:'🧱', d: '基礎防禦力 +5' }, p_dod: { n: '輕盈', t: 'p', e:'🍃', d: '10% 機率完全閃避' },
@@ -207,12 +322,14 @@ const INIT_PLAYER = {
   name: '無名冒險者', lvl: 1, hp: 60, bhp: 60, mp: 20, bmp: 20, batk: 8, bdef: 2, xp: 0, g: 50,
   x: 1, y: 1, mapLvl: 1, eq: { w: null, a: null, c: null }, inv: [], 
   pot: { hp: 3, mp: 1, cure: 1, mBoom: 0 }, upg: {}, st: {}, sUpg: {}, 
-  job: 'nov', jLvl: { nov: 1 }, skills: ['s_def', 's_med'], defM: null, defS: null,
+  job: 'nov', jLvl: { nov: 1 }, skills: ['s_def', 's_med'], defM: null, defS: null, seenWeak: [], /* v3.6 D16b：已識破弱點清單（選填欄位；繼承碼不含此欄位，匯入後重置為空） */
   meta: { deaths: 0, maxDmg: 0, maxJob: 'nov', maxJLvl: 1 } 
 };
 
 const getExpReq = (lvl) => Math.floor(25 * Math.pow(lvl, 1.6));
 const delay = ms => new Promise(r => setTimeout(r, ms));
+/* v3.1 M5：戰鬥演出延遲依戰鬥速度縮放（×1=原速 / ×2=半時 / 跳過=0）；只用於戰鬥結算與登場式，不影響 BOT 計時 */
+const cDelay = ms => delay(S.bspd === 2 ? 0 : S.bspd === 1 ? ms / 2 : ms);
 
 /* ---------- 區段 2：全域狀態（對應原版的元件狀態） ---------- */
 const S = {
@@ -232,10 +349,25 @@ const S = {
   sellModal: false,
   logModal: false,
   startMsg: '',            // START 畫面專用訊息（讀檔失敗時顯示，原版 START 無此入口）
+  /* v3.1 M5：戰鬥速度 0=×1 / 1=×2 / 2=跳過。偏好只存 localStorage（key: rpg_bspd），不進存檔物件/繼承碼（比照鋼球 v5.4.1 先例） */
+  bspd: (() => { try { const v = parseInt(localStorage.getItem('rpg_bspd'), 10); return (v === 0 || v === 1 || v === 2) ? v : 0; } catch(e){ return 0; } })(),
+  fx: [],                  // v3.1 M1：本回合浮字事件 [{t:'en'|'pl', txt, kind}]，render 後由計時器清除
+  enHitFx: null,           // v3.1 M1：敵人受擊回饋 'hit'|'weak'|'kill'|null
+  plHitFx: null,           // v3.1 M1：玩家受擊回饋 'hit'|null
+  lastKill: null,          // v3.1 M1：擊殺殘影 {e, at}
+  bossIntro: null,         // v3.1 M4：Boss 登場式 {n, e, mapLvl}|null（顯示期間 doCombat 鎖定）
+  townSummary: '',         // v3.1 D5a：批量操作彙總（顯示於城鎮畫面內，不只寫紀錄）
   saveModal: { show: false, mode: '', code: '', error: '' },
+  /* v3.2 存檔現代化：檢查點快照 {x, y, mapLvl, map}——回城鎮/進新樓層時更新，死亡時以此還原位置與地圖（進度不回滾）；隨自動存檔一併保存 */
+  ckpt: null,
+  confirmNew: false,       // v3.2：START 有存檔時「新遊戲」需二次確認（防自動存檔時代誤觸覆蓋舊檔）
 };
 let isAnimating = false;
 let autoTimer = null;
+/* v3.7 D14：冥想每場戰鬥上限與本場已用次數——只存模組變數、不進存檔；新戰鬥開始（move 進入 COMBAT）歸零，戰鬥結束即失效 */
+const MED_PER_BATTLE = 2;
+let medUsed = 0;
+let fxTimer = null, introTimer = null, killTimer = null; /* v3.1：浮字/登場式/殘影的清除計時器 */
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function print(msg){ S.logs = [...S.logs, '> ' + msg].slice(-80); }
@@ -257,10 +389,21 @@ function getSk(id, pl = S.p){
     if (sk.instakill) sk.instakill += 0.1;
     if (sk.healMp) sk.healMp += 0.1;
     if (id === 's_def') sk.d = '受到的傷害降至 25%，並額外恢復少量 HP';
-    if (id === 's_med') sk.d = '瞬間爆發恢復 50 點 MP 與 20% HP';
+    if (id === 's_med') sk.d = '瞬間爆發恢復 50 點 MP 與 20% HP（每場戰鬥限 2 次）';
   }
   return sk;
 }
+/* v3.6 D8a＋v3.8 D8b：職業等級倍率——jobLvlMult 為全遊戲唯一公式來源，doCombat 結算（經 skillJobMult）
+   與職業/技能資訊窗顯示皆讀它，不另寫第二份公式避免漂移。
+   v3.8 D8b 軟上限：30 級前每級 +5%（與舊版相同），30 級後每級 +1%——
+   倍率 = 1 + min(JLv−1, 29)×0.05 + max(0, JLv−30)×0.01（JLv 30 → ×2.45、99 → ×3.14、470 → ×6.85） */
+const jobLvlMult = (jlv) => { const l = jlv || 1; return 1 + Math.min(l - 1, 29) * 0.05 + Math.max(0, l - 30) * 0.01; };
+const skillJobMult = (sk, pl = S.p) => jobLvlMult(pl?.jLvl?.[sk?.oj]);
+/* v3.6 D16b：弱點識破——key 以「敵人名稱|弱點別」識別一種敵人（無盡 Boss 同名但弱點依樓層輪替，帶弱點別才不會誤標另一型態）；
+   紀錄存於 p.seenWeak（選填欄位，舊檔缺欄位以空清單視之）；首次以弱點命中該種敵人後解鎖顯示，未識破不洩漏 */
+const weakKeyOf = (en) => en ? `${en.n}|${en.weak || ''}` : '';
+const isWeakSeen = (pl, en) => !!en?.weak && Array.isArray(pl?.seenWeak) && pl.seenWeak.includes(weakKeyOf(en));
+function revealWeak(pl, en){ if (!en?.weak || isWeakSeen(pl, en)) return; if (!Array.isArray(pl.seenWeak)) pl.seenWeak = []; pl.seenWeak.push(weakKeyOf(en)); }
 const hasPsv = (id, pl = S.p) => getAvailableSkills(pl).includes(id);
 const getPsvLvl = (id, pl = S.p) => hasPsv(id, pl) ? (pl.sUpg?.[id] ? 2 : 1) : 0;
 const getPsvMult = (pl = S.p) => hasPsv('p_ult', pl) ? 2.5 : 1;
@@ -281,11 +424,15 @@ function getDef(pl = S.p){
   return Math.floor(((pl?.bdef || 2) + (pl?.eq?.a ? (ITEMS[pl.eq.a]?.def || 0) + getUpgVal(pl.eq.a, pl?.upg?.[pl.eq.a] || 0, false) : 0) + (pl?.eq?.c ? (ITEMS[pl.eq.c]?.def || 0) : 0) + defPsv + fcsPsv) * getPsvMult(pl));
 }
 const getMapName = (lvl) => (lvl && lvl <= 14) ? THEMES[lvl].name : `無盡異界 第${(lvl || 15) - 14}層`;
-const getTheme = (lvl) => THEMES[lvl] || { name: `無盡異界`, bg: 'bg-black', wall: '🌌', wallBg: 'bg-black', floorBg: 'bg-gradient-to-br from-indigo-950 via-purple-900 to-black' };
+/* v3.4 M3：無盡樓層（lvl>14）改依樓層決定性輪換既有完整主題——第 15 層起每層換一個主題、週期 14（第 29 層回到第 15 層的主題），同層永遠同主題（含存檔還原後重繪）；取代舊版無盡的預設主題與 ALL_WALLS 逐格隨機挑牆。主題僅影響視覺（牆 emoji/漸層/強調色/環境 emoji），不影響敵人/數值/地圖佈局 */
+const themeIdxForLvl = (lvl) => (lvl >= 1 && lvl <= 14) ? lvl : (lvl > 14 ? ((lvl - 15) % 14) + 1 : 1);
+const getTheme = (lvl) => THEMES[themeIdxForLvl(lvl)] || { name: `無盡異界`, bg: 'bg-black', wall: '🌌', wallBg: 'bg-black', floorBg: 'bg-gradient-to-br from-indigo-950 via-purple-900 to-black', grad: ['#1e1b4b', '#000000'], accent: '#a78bfa', amb: ['🌌'] };
 /* 原版 THEMES 存的是 CSS 框架色票名，這裡只做顯示轉換，資料本身不動 */
 const TW_COLORS = { 'bg-green-600':'#16a34a','bg-yellow-600':'#ca8a04','bg-red-900':'#7f1d1d','bg-cyan-900':'#164e63','bg-emerald-800':'#065f46','bg-lime-800':'#3f6212','bg-stone-800':'#292524','bg-blue-900':'#1e3a8a','bg-slate-700':'#334155','bg-zinc-800':'#27272a','bg-orange-900':'#7c2d12','bg-gray-900':'#111827','bg-sky-700':'#0369a1','bg-fuchsia-800':'#86198f','bg-black':'#000' };
 function themeFloorStyle(lvl){
-  const f = getTheme(lvl).floorBg;
+  const t = getTheme(lvl);
+  if (t.grad) return `background:linear-gradient(155deg,${t.grad[0]},${t.grad[1]});`; /* v3.4 M3：地板改主題漸層（底色→深色） */
+  const f = t.floorBg;
   if (f && f.indexOf('bg-gradient') === 0) return 'background:linear-gradient(to bottom right,#1e1b4b,#581c87,#000);';
   return 'background:' + (TW_COLORS[f] || '#000') + ';';
 }
@@ -293,28 +440,69 @@ function stIcons(st){
   if (!st || Object.keys(st).length === 0) return '';
   let s = '';
   if (st.poison > 0) s += '🤢'; if (st.burn > 0) s += '🔥'; if (st.sleep > 0) s += '💤';
-  if (st.freeze > 0) s += '🧊'; if (st.stun > 0) s += '😵'; if (st.bleed > 0) s += '🩸'; if (st.stunImmune > 0) s += '🛡️';
+  if (st.freeze > 0) s += '🧊'; if (st.stun > 0) s += '😵'; if (st.bleed > 0) s += '🩸'; if (st.stunImmune > 0) s += '🛡️'; if (st.ctrlImmune > 0) s += '🛡️'; /* v3.0 D9：控制抗性圖示 */
   return s ? `<span style="font-size:10px;margin-left:2px;">${s}</span>` : '';
 }
 
-/* ---------- 區段 4：存檔與繼承碼（格式與原版完全相同：key 與編碼公式不變） ---------- */
-function saveLocal(){ try { localStorage.setItem('rpg_save_v1', JSON.stringify(S.p)); } catch(e){} print('💾 遊戲進度已儲存至瀏覽器本地端。'); render(); }
-function loadLocal(){
-  let failMsg = '';
+/* ---------- 區段 4：存檔與繼承碼（v3.2 存檔現代化：自動存檔＋檢查點＋地圖入檔；key 與繼承碼公式不變） ---------- */
+/* 設計：payload = { v:2, p:人物進度, map:目前地圖, ckpt:檢查點快照 }，key 維持 rpg_save_v1。
+   自動存檔做法：render() 結尾呼叫 autosave()，以序列化字串與上次寫入比對（指紋），真的變了才寫入 localStorage——
+   所有狀態變化都流經 render，集中一處即可靠攔截，不必在每個指令點手動埋存檔呼叫；自動存檔安靜無任何提示（不 print、不彈字）。 */
+const SAVE_KEY = 'rpg_save_v1';
+const SAVE_VER = 2;
+let lastSaveStr = ''; /* 自動存檔指紋：上次實際寫入的字串 */
+function buildSaveData(){ return { v: SAVE_VER, p: S.p, map: S.mapData, ckpt: S.ckpt }; }
+function persistSave(){ try { const s = JSON.stringify(buildSaveData()); lastSaveStr = s; localStorage.setItem(SAVE_KEY, s); } catch(e){} }
+function autosave(){
+  if (S.scene === 'START') return; /* 尚未進入遊戲不寫檔 */
   try {
-    const s = localStorage.getItem('rpg_save_v1');
-    if (s) {
-      let parsed = JSON.parse(s);
-      if (parsed && parsed.lvl) { S.p = parsed; S.scene = 'PLAY'; S.menu = 'MAIN'; S.cMenu = 'MAIN'; S.enemy = null; genMap(); print('📂 已成功讀取本地存檔！'); }
-      else failMsg = '❌ 讀檔失敗，存檔可能已毀損。';
-    } else failMsg = '❌ 找不到本地存檔。';
-  } catch(e){ failMsg = '❌ 讀檔失敗，存檔可能已毀損。'; }
-  if (failMsg) { print(failMsg); if (S.scene === 'START') S.startMsg = failMsg; /* START 畫面沒有紀錄區，失敗訊息要顯示在畫面上 */ }
+    const s = JSON.stringify(buildSaveData());
+    if (s !== lastSaveStr) { lastSaveStr = s; localStorage.setItem(SAVE_KEY, s); }
+  } catch(e){}
+}
+function setCheckpoint(){ S.ckpt = { x: S.p.x, y: S.p.y, mapLvl: S.p.mapLvl, map: clone(S.mapData) }; }
+function readSaveRaw(){ try { return localStorage.getItem(SAVE_KEY); } catch(e){ return null; } }
+function parseSaveData(raw){
+  /* 回傳 {p, map, ckpt, legacy}；無檔/壞檔/格式不認回傳 null。舊格式＝v3.1 以前的裸人物物件（有 lvl、無 v 欄位） */
+  if (!raw) return null;
+  let d; try { d = JSON.parse(raw); } catch(e){ return null; }
+  if (d && d.v === SAVE_VER && d.p && d.p.lvl) return { p: d.p, map: (d.map && d.map.length) ? d.map : null, ckpt: (d.ckpt && d.ckpt.map) ? d.ckpt : null, legacy: false };
+  if (d && d.lvl && !d.v) return { p: d, map: null, ckpt: null, legacy: true };
+  return null;
+}
+function hasSave(){ return !!parseSaveData(readSaveRaw()); }
+function wakeAtCheckpoint(silent){
+  /* 死亡/讀回死亡狀態時：在檢查點醒來——位置與地圖回檢查點、HP/MP 全滿、異常清除；進度（等級/金幣/裝備/背包）不回滾、無任何懲罰 */
+  const ck = (S.ckpt && S.ckpt.map) ? S.ckpt : { x: 1, y: 1, mapLvl: S.p.mapLvl, map: clone(S.mapData) };
+  S.p = { ...S.p, hp: getMaxHp(S.p), mp: getMaxMp(S.p), x: ck.x, y: ck.y, mapLvl: ck.mapLvl, st: {} };
+  S.mapData = clone(ck.map);
+  S.enemy = null; S.auto = false; S.bossIntro = null; isAnimating = false;
+  S.scene = 'PLAY'; S.menu = 'TOWN'; S.cMenu = 'MAIN';
+  if (!silent) S.logs = [...S.logs, '✨ 你在檢查點醒來，狀態完全恢復（進度全數保留）。'].slice(-80);
+}
+function revive(){ wakeAtCheckpoint(false); render(); } /* GAMEOVER 按鈕：v3.2 起改為在檢查點醒來（取代舊版手動讀檔式復活） */
+function continueGame(){
+  /* START「▶ 繼續冒險」與還原流程：新格式原樣還原地圖（根治 D11 讀檔重骰）；舊格式人物照用、地圖生成一次完成遷移 */
+  const raw = readSaveRaw();
+  const d = parseSaveData(raw);
+  if (!d) {
+    const failMsg = raw ? '❌ 讀檔失敗，存檔可能已毀損。' : '❌ 找不到本地存檔。';
+    print(failMsg); if (S.scene === 'START') S.startMsg = failMsg;
+    render(); return;
+  }
+  S.p = d.p; if (!Array.isArray(S.p.seenWeak)) S.p.seenWeak = []; /* v3.6 D16b：舊檔遷移——識破清單缺欄位時補空清單 */
+  S.enemy = null; S.auto = false; S.cMenu = 'MAIN'; S.bossIntro = null; S.confirmNew = false;
+  if (d.map) S.mapData = d.map; else genMap(); /* 舊格式遷移：僅此一次生成地圖 */
+  S.ckpt = d.ckpt; if (!S.ckpt) setCheckpoint();
+  if (S.p.hp <= 0) { wakeAtCheckpoint(true); print('📂 已讀取存檔，在檢查點醒來。'); } /* 存檔當下已死亡：直接在檢查點醒來，不留幻影狀態 */
+  else { S.scene = 'PLAY'; S.menu = 'MAIN'; print('📂 已繼續冒險（自動存檔還原）。'); }
+  persistSave(); /* 遷移/正規化後立即以新格式寫回 */
   render();
 }
 function exportCode(){
   try {
-    const code = btoa(unescape(encodeURIComponent(JSON.stringify(S.p))));
+    const ep = clone(S.p); delete ep.seenWeak; /* v3.6 D16b：識破清單不進繼承碼（編碼公式不變，僅匯出副本剔除此選填欄位）；匯入端一律重置為空清單 */
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify(ep))));
     S.saveModal = { show: true, mode: 'export', code: code, error: '' };
   } catch(e){ print('❌ 產生繼承碼失敗。'); }
   render();
@@ -325,7 +513,9 @@ function handleImport(code){
   try {
     const parsed = JSON.parse(decodeURIComponent(escape(atob(code))));
     if (parsed && parsed.lvl) {
-      S.p = parsed; S.scene = 'PLAY'; S.menu = 'MAIN'; S.cMenu = 'MAIN'; S.enemy = null; genMap();
+      S.p = parsed; S.p.seenWeak = []; /* v3.6 D16b：繼承碼不含識破清單，匯入後一律從空清單重新識破 */
+      S.scene = 'PLAY'; S.menu = 'MAIN'; S.cMenu = 'MAIN'; S.enemy = null; genMap();
+      setCheckpoint(); /* v3.2：繼承碼只含人物進度（公式不變），地圖重新生成、以匯入當下為新檢查點（取捨記錄於 VERIFY-v3.2） */
       print('✨ 成功載入繼承碼，歡迎回來！');
       S.saveModal = { show: false, mode: '', code: '', error: '' };
     } else {
@@ -353,14 +543,47 @@ function openInfo(type, id, isEq){
     S.infoModal = { type: 'item', id, isEq, title: `${it.e} ${it.n} ${lvl > 0 ? '+' + lvl : ''}`, desc: `【${typeName}】\n\n${stat}\n賣出價值: ${it.sell} 🪙`, status: isEq ? '⚔️ 裝備中' : '🎒 存放於背包' };
   } else if (type === 'skill') {
     const sk = getSk(id, p); if (!sk) return;
-    S.infoModal = { type: 'skill', id, title: `${sk.e} ${sk.n}`, desc: sk.d, status: sk.t === 'p' ? '被動：自動生效' : `主動：消耗 ${sk.mp} 點 MP` };
+    let desc = sk.d;
+    /* v3.6 D8a：實際倍率顯示——倍率讀 getSk 的生效值、職業加成讀 skillJobMult，與 doCombat 結算完全同源，不另寫公式 */
+    const fmtN = (x) => Math.round(x * 100) / 100;
+    if (sk.mul) {
+      const jm = skillJobMult(sk, p);
+      desc += `\n\n【實際倍率】基礎 ${fmtN(sk.mul)} × 職業加成 ${fmtN(jm)}（${JOBS[sk.oj]?.n || ''} Lv.${p.jLvl?.[sk.oj] || 1}）＝ ${fmtN(sk.mul * jm)} 倍`;
+      if (sk.flat) desc += `\n＋固定傷害 ${sk.flat}`;
+      if (sk.lvlFlat) desc += `\n＋等級加成 每級 ${sk.lvlFlat}（目前 +${sk.lvlFlat * p.lvl}）`;
+      if (sk.hits) desc += `\n× ${sk.hits} 段連擊（合計 ${fmtN(sk.mul * jm * sk.hits)} 倍）`;
+    }
+    if (sk.isHeal) desc += `\n\n【實際回復】最大HP 的 ${Math.round(sk.isHeal * 100)}%`;
+    /* v3.6 D8a：「+」版差異——生效值（getSk）與基礎資料逐欄比對，有差異才列出 */
+    const base = SKILLS[id]; const diffs = [];
+    if (base) {
+      if (sk.mul !== base.mul) diffs.push(`倍率 ${base.mul}→${sk.mul}`);
+      if ((sk.flat || 0) !== (base.flat || 0)) diffs.push(`固定傷害 ${base.flat || 0}→${sk.flat || 0}`);
+      if ((sk.lvlFlat || 0) !== (base.lvlFlat || 0)) diffs.push(`每級加成 ${base.lvlFlat || 0}→${sk.lvlFlat || 0}`);
+      if ((sk.hits || 0) !== (base.hits || 0)) diffs.push(`段數 ${base.hits || 0}→${sk.hits || 0}`);
+      if ((sk.instakill || 0) !== (base.instakill || 0)) diffs.push(`必殺率 ${Math.round((base.instakill || 0) * 100)}%→${Math.round((sk.instakill || 0) * 100)}%`);
+      if ((sk.isHeal || 0) !== (base.isHeal || 0)) diffs.push(`回復 ${Math.round((base.isHeal || 0) * 100)}%→${Math.round((sk.isHeal || 0) * 100)}%`);
+      if ((sk.healMp || 0) !== (base.healMp || 0)) diffs.push(`回魔 ${Math.round((base.healMp || 0) * 100)}%→${Math.round((sk.healMp || 0) * 100)}%`);
+    }
+    if (diffs.length) desc += `\n【+版強化】${diffs.join('、')}`;
+    S.infoModal = { type: 'skill', id, title: `${sk.e} ${sk.n}`, desc, status: sk.t === 'p' ? '被動：自動生效' : `主動：消耗 ${sk.mp} 點 MP` };
   } else if (type === 'job') {
     const j = JOBS[id]; if (!j) return;
     let reqText = Object.keys(j.req).length > 0 ? Object.keys(j.req).map(r => `${JOBS[r]?.n || ''} Lv.${j.req[r]}`).join(', ') : '無';
     let skillsText = Object.keys(j.s).map(lvl => `Lv.${lvl} 解鎖：${j.s[lvl].map(sId => SKILLS[sId]?.n || '').join('、')}`).join('\n');
     if (!skillsText) skillsText = '此職業無特殊技能，但基礎數值成長極高\n';
     if (id === 'nov') skillsText += '\n\nLv.99 解鎖：【大器晚成】(全屬性飆升 2.5倍！)';
-    S.infoModal = { type: 'job', id, title: `${j.e} ${j.n}`, desc: `【解鎖條件】\n${reqText}\n\n【各等級習得技能】\n${skillsText}`, status: p.job === id ? '🟢 當前修行職業' : (p.jLvl?.[id] ? '🟢 已解鎖，可免費切換' : '⚪ 未解鎖轉職') };
+    /* v3.7 D12：彩蛋進度可視化——JLv 50 起給方向不破梗（只說力量在累積，不點名內容）；覺醒後明示跨職業仍生效
+       （p_ult 屬被動、getPsvMult 只看 pl.skills 是否持有，與目前職業無關——此為既有行為的明示，非新規格） */
+    if (id === 'nov') {
+      const njl = p.jLvl?.nov || 1;
+      if (njl >= 99) skillsText += '\n\n🌟 那股力量已經覺醒，並與你同在——即使轉換職業，也不會消失。';
+      else if (njl >= 50) skillsText += `\n\n✨ 還差 ${99 - njl} 級，體內有股力量在累積…`;
+    }
+    const jl = p.jLvl?.[id] || 0; /* v3.6 D8a＋v3.8 D8b：職業資訊窗明示技能威力加成——X 由 jobLvlMult 即時計算（與 doCombat 結算同源），括號註明 30 級後遞減規則 */
+    const jBonusPct = Math.round((jobLvlMult(jl) - 1) * 100);
+    const jBonusNote = jl > 30 ? '30 級前每級 +5%，30 級後每級 +1%' : '每級 +5%，30 級後每級 +1%';
+    S.infoModal = { type: 'job', id, title: `${j.e} ${j.n}`, desc: `【解鎖條件】\n${reqText}\n\n【技能威力加成】\n本職業技能威力 ＋${jBonusPct}%（${jBonusNote}）\n\n【各等級習得技能】\n${skillsText}`, status: p.job === id ? '🟢 當前修行職業' : (p.jLvl?.[id] ? '🟢 已解鎖，可免費切換' : '⚪ 未解鎖轉職') };
   }
   render();
 }
@@ -375,12 +598,14 @@ function getEnemyForLevel(lvl){
   let scaledHp = Math.floor(base.hp * statScale);
   return { n: `[界]${base.n}`, hp: scaledHp, mhp: scaledHp, atk: Math.floor(base.atk * statScale), def: Math.floor(base.def * statScale), xp: Math.floor(base.xp * rewardScale), g: Math.floor(base.g * rewardScale), e: base.e, weak: base.weak, isBoss: false, st: {} };
 }
+/* v3.0 D1：Boss 攻擊漸進下修——圖 1–3 不動，圖 4 起下修 25%，每圖再多 1%，圖 14 起封頂 35%（DESIGN-REVIEW D1 推薦 25–35% 漸進） */
+const bossAtkScale = (lvl) => lvl <= 3 ? 1 : Math.max(0.65, 0.75 - (lvl - 4) * 0.01);
 function getBossForLevel(lvl){
-  if (lvl <= 14) { let b = { ...(BOSSES[lvl] || BOSSES[14]) }; return { ...b, mhp: b.hp, isBoss: true, st: {} }; }
+  if (lvl <= 14) { let b = { ...(BOSSES[lvl] || BOSSES[14]) }; b.atk = Math.floor(b.atk * bossAtkScale(lvl)); return { ...b, mhp: b.hp, isBoss: true, st: {} }; }
   const endlessLvl = lvl - 14;
-  const statScale = Math.pow(1.1, endlessLvl); const rewardScale = Math.pow(1.05, endlessLvl);
+  const statScale = Math.pow(1.08, endlessLvl); const rewardScale = Math.pow(1.05, endlessLvl); /* v3.0 D5b：無盡 Boss 成長 1.10→1.08（HP/DEF 同步改用 1.08，與原版同公式結構） */
   let scaledHp = Math.floor(28000 * statScale);
-  return { n: `[淵]異界領主`, hp: scaledHp, mhp: scaledHp, atk: Math.floor(1900 * statScale), def: Math.floor(550 * statScale), xp: Math.floor(45000 * rewardScale), g: Math.floor(40000 * rewardScale), e: '🌀', weak: 'm', isBoss: true, st: {} };
+  return { n: `[淵]異界領主`, hp: scaledHp, mhp: scaledHp, atk: Math.floor(1900 * statScale * bossAtkScale(lvl)), def: Math.floor(550 * statScale), xp: Math.floor(45000 * rewardScale), g: Math.floor(40000 * rewardScale), e: '🌀', weak: (lvl % 2 === 0) ? 'm' : 's', isBoss: true, st: {} }; /* v3.3 平衡 C2：無盡 Boss 弱點改 m/s 依樓層奇偶輪替（偶數層 m、奇數層 s），原寫死弱 m */
 }
 function genMap(){
   let m = Array(MAP_H).fill(0).map(() => Array(MAP_W).fill('.'));
@@ -402,65 +627,78 @@ function startG(){
   let oldMeta = S.p.meta || INIT_PLAYER.meta;
   isAnimating = false;
   S.p = { ...clone(INIT_PLAYER), name: S.p.name, meta: oldMeta };
-  genMap(); S.enemy = null; S.auto = false; S.menu = 'MAIN'; S.cMenu = 'MAIN'; S.logs = [];
+  genMap(); S.enemy = null; S.auto = false; S.menu = 'MAIN'; S.cMenu = 'MAIN'; S.logs = []; S.confirmNew = false; S.startMsg = '';
+  setCheckpoint(); /* v3.2：新遊戲的起點即第一個檢查點 */
   print('系統啟動... 進入 ASCII 網格世界。');
   S.scene = 'PLAY'; render();
 }
-function revive(){
-  S.p = { ...S.p, hp: getMaxHp(S.p), mp: getMaxMp(S.p), x: 1, y: 1, st: {} };
-  S.enemy = null; S.auto = false; S.scene = 'PLAY'; S.menu = 'TOWN';
-  S.logs = [...S.logs, '✨ 女神降下了奇蹟，你在城鎮中復活了，異常狀態已清除。'].slice(-80);
-  render();
-}
+/* v3.2：舊版 revive()（回城鎮 1,1 復活）已被區段 4 的 wakeAtCheckpoint/revive 取代（檢查點制），此處不再定義 */
+
+/* ---------- 區段 6.5：Boss 登場式控制（v3.1 M4，只動呈現時序） ---------- */
+function skipBossIntro(){ if (!S.bossIntro) return; S.bossIntro = null; if (introTimer) { clearTimeout(introTimer); introTimer = null; } render(); }
 
 /* ---------- 區段 7：戰鬥結算（與原版 doCombat 逐段對應，數值/機率不變） ---------- */
+/* v3.6 D13：流血 tick ＝ 施放者攻擊力 × 此比例（施加時快照，敵我同公式；隨施放者裝備成長，% 系的毒/燃則只隨目標最大 HP） */
+const BLEED_ATK_RATIO = 0.25;
 async function doCombat(act){
   if (isAnimating || !S.enemy) return;
+  if (S.bossIntro) return; /* v3.1 M4：Boss 登場式顯示期間鎖定戰鬥指令，點按跳過後才可行動 */
   if (act !== 'ATTACK' && act !== 'FLEE' && !act.startsWith('ITEM_')) {
     if (SKILLS[act] && S.p.mp < SKILLS[act].mp) { print(`❌ MP 不足，無法施放 [${getSk(act).n}]！`); render(); return; }
+    /* v3.7 D14：冥想達本場上限時在入口擋下（與 MP 不足同層），不消耗回合、不進結算 */
+    if (SKILLS[act]?.special === 'med' && medUsed >= MED_PER_BATTLE) { print(`🧘 本場戰鬥冥想已達上限（${MED_PER_BATTLE} 次），無法再冥想！`); render(); return; }
   }
   isAnimating = true;
   let pl = clone(S.p); if (!pl.st) pl.st = {}; if (!pl.meta) pl.meta = { deaths: 0, maxDmg: 0, maxJob: 'nov', maxJLvl: 1 };
   let en = clone(S.enemy); if (!en.st) en.st = {};
   let msg = [];
+  /* v3.1 M1：浮字事件收集（只記演出，不改任何結算數值）；S.fx 直接指向本陣列，各 return 點 render 時即為本回合浮字 */
+  let fxEv = []; S.fx = fxEv; S.enHitFx = null; S.plHitFx = null; S.lastKill = null;
+  const fx = (t, txt, kind) => { fxEv.push({ t, txt, kind }); if (t === 'en' && (kind === 'dmg' || kind === 'weak' || kind === 'dot')) S.enHitFx = (kind === 'weak') ? 'weak' : (S.enHitFx || 'hit'); if (t === 'pl' && kind === 'dmg') S.plHitFx = 'hit'; };
+  let killFxPushed = false;
   const isImmune = (entity) => entity.eq?.c && ITEMS[entity.eq.c]?.sp === 'immune';
   const applySt = (tg, type, tns, isPl) => {
     if (type === 'stun' && tg.st.stunImmune) { msg.push(`🛡️ ${isPl ? '你' : '敵人'}對暈眩產生了短暫抗性！`); return; }
+    /* v3.0 D9：玩家剛掙脫控制後的 1 回合抗性——敵方再施加睡眠/凍結/暈眩會被擋下（比照敵人的抗性設計，範圍擴及三種控制） */
+    if (isPl && tg.st.ctrlImmune > 0 && (type === 'sleep' || type === 'freeze' || type === 'stun')) { msg.push('🛡️ 你對控制產生了短暫抗性！'); return; }
     if (isPl && isImmune(pl)) { msg.push('🛡️ 萬能護符免疫了異常狀態！'); return; }
+    /* v3.6 D13：流血在施加當下以施放者攻擊力快照每 tick 傷害（目標是玩家→施放者是敵人；目標是敵人→施放者是玩家），之後裝備變化不回溯 */
+    if (type === 'bleed') tg.st.bleedTick = Math.max(1, Math.floor((isPl ? (en.atk || 0) : getAtk(pl)) * BLEED_ATK_RATIO));
     tg.st[type] = tns; msg.push(`⚠️ ${isPl ? '你' : '敵人'}陷入了[${ST_NAMES[type]}]狀態！`);
   };
   let pCanAct = true; let enDead = false; let defMult = 1; let pDealtDmg = 0;
-  if (pl.st.sleep) { pCanAct = false; msg.push('💤 你正在沉睡，無法行動...'); pl.st.sleep--; }
+  if (pl.st.sleep) { pCanAct = false; msg.push('💤 你正在沉睡，無法行動...'); pl.st.sleep--; if (pl.st.sleep <= 0) pl.st.ctrlImmune = 1; }
   else if (pl.st.stun) {
     pCanAct = false; msg.push('😵 你暈眩中無法行動！'); pl.st.stun--;
-    if (pl.st.stun <= 0) pl.st.stunImmune = 1;
+    if (pl.st.stun <= 0) { pl.st.stunImmune = 1; pl.st.ctrlImmune = 1; }
   }
-  else if (pl.st.freeze) { pCanAct = false; msg.push('🧊 你被凍結了，無法行動！'); pl.st.freeze--; }
-  if (pl.st.stunImmune) pl.st.stunImmune--;
+  else if (pl.st.freeze) { pCanAct = false; msg.push('🧊 你被凍結了，無法行動！'); pl.st.freeze--; if (pl.st.freeze <= 0) pl.st.ctrlImmune = 1; }
+  /* v3.1 stunImmune 修復：原版在此行設置後同段落即扣回 0、抗性從未生效；改與 ctrlImmune 相同——回合結束才扣減（見結算尾段），擋下掙脫當回合敵方那一次暈眩 */
   if (pCanAct && act !== 'FLEE') {
-    if (act === 'ITEM_HP') { pl.pot.hp--; pl.hp = Math.min(getMaxHp(pl), pl.hp + Math.floor(getMaxHp(pl) * 0.4)); msg.push(`🧪 飲用HP水。`); }
+    if (act === 'ITEM_HP') { pl.pot.hp--; const hb = pl.hp; pl.hp = Math.min(getMaxHp(pl), pl.hp + Math.floor(getMaxHp(pl) * 0.4)); if (pl.hp > hb) fx('pl', '+' + (pl.hp - hb), 'heal'); msg.push(`🧪 飲用HP水。`); }
     else if (act === 'ITEM_MP') { pl.pot.mp--; pl.mp = Math.min(getMaxMp(pl), pl.mp + Math.floor(getMaxMp(pl) * 0.4)); msg.push(`💧 飲用MP水。`); }
     else if (act === 'ITEM_CURE') { pl.pot.cure--; pl.st = {}; msg.push(`✨ 飲用萬能藥，解除了所有異常狀態！`); }
     else if (act === 'ITEM_MBOOM') {
       pl.pot.mBoom--; msg.push(`🪃 扔出了金屬迴力鏢！`);
       if (en.isMetal) {
-        let dmg = en.hp; en.hp -= dmg; pDealtDmg = dmg;
-        msg.push(`💥 命中要害！對金屬史萊姆造成了一擊必殺！`);
+        let dmg = 3; en.hp -= dmg; pDealtDmg = dmg; fx('en', '-' + dmg, 'dmg'); /* v3.5 D3：迴力鏢改必中固定 3 傷（原為一擊必殺）——顯著大於晶片傷 1、但滿血 5 需兩擊才解 */
+        msg.push(`💥 命中要害！對金屬史萊姆造成 3 點大傷！`);
       } else {
-        let dmg = Math.floor(Math.random() * 5) + 1; en.hp -= dmg; pDealtDmg = dmg;
+        let dmg = Math.floor(Math.random() * 5) + 1; en.hp -= dmg; pDealtDmg = dmg; fx('en', '-' + dmg, 'dmg');
         msg.push(`✨ 造成了 ${dmg} 點微弱傷害。`);
       }
     }
     else if (act === 'ATTACK') {
-      let dmg = Math.max(1, Math.floor(getAtk(pl) * (0.8 + Math.random() * 0.4)) - (en.def || 0));
-      if (en.isMetal) { if (Math.random() < 0.8) { dmg = 0; msg.push(`🍃 金屬史萊姆極速閃避了攻擊！`); } else dmg = 1; }
-      else if (en.weak === 's') { dmg = Math.floor(dmg * 1.5); msg.push('🔥 擊中弱點！'); }
+      let dmg = Math.max(1, Math.floor(getAtk(pl) * (0.8 + Math.random() * 0.4) - (en.def || 0) * 0.5)); /* v3.0 D2：普攻改 DEF×0.5 減算（原版全額扣 DEF 會歸零）；技能公式不動 */
+      if (en.isMetal) { if (Math.random() < 0.4) { dmg = 0; msg.push(`🍃 金屬史萊姆極速閃避了攻擊！`); } else dmg = 1; } /* v3.5 D3：金屬閃避率 80%→40%（命中率 60%、命中仍只削晶片傷 1），配合 HP 5＋逃跑率 30%，Monte Carlo 實測一般打法擊殺率約 5.6%（見 VERIFY-v3.5） */
+      else if (en.weak === 's') { dmg = Math.floor(dmg * 1.5); msg.push('🔥 擊中弱點！'); if (dmg > 0) revealWeak(pl, en); /* v3.6 D16b：首次弱點命中→識破 */ }
       en.hp -= dmg; pDealtDmg = dmg;
+      if (dmg > 0) fx('en', '-' + dmg, (!en.isMetal && en.weak === 's') ? 'weak' : 'dmg'); else if (en.isMetal) fx('en', 'MISS', 'miss'); /* v3.1 M1 */
       if (dmg > 0) msg.push(`⚔️ 攻擊，造成 ${dmg} 傷害。`);
-      if (pl.eq?.w && ITEMS[pl.eq.w]?.sp === 'poison' && Math.random() < 0.3) applySt(en, 'poison', 3, false);
+      if (pl.eq?.w && ITEMS[pl.eq.w]?.sp === 'poison' && Math.random() < 0.3) applySt(en, 'poison', 5, false); /* v3.6 D13：武器附毒同步改 5 回合（與猛毒咒一致） */
       if (pl.eq?.w && ITEMS[pl.eq.w]?.sp === 'bleed' && Math.random() < 0.3) applySt(en, 'bleed', 3, false);
       if (pl.eq?.w && ITEMS[pl.eq.w]?.sp === 'stun' && Math.random() < 0.15) applySt(en, 'stun', 1, false);
-      if (pl.eq?.w && ITEMS[pl.eq.w]?.sp === 'lifesteal' && !en.isMetal) { let ls = Math.floor(dmg * 0.3); pl.hp = Math.min(getMaxHp(pl), pl.hp + ls); msg.push(`🦇 吸取了 ${ls} 生命！`); }
+      if (pl.eq?.w && ITEMS[pl.eq.w]?.sp === 'lifesteal' && !en.isMetal) { let ls = Math.floor(dmg * 0.3); const hb = pl.hp; pl.hp = Math.min(getMaxHp(pl), pl.hp + ls); if (pl.hp > hb) fx('pl', '+' + (pl.hp - hb), 'heal'); msg.push(`🦇 吸取了 ${ls} 生命！`); }
       if (pl.eq?.c && ITEMS[pl.eq.c]?.sp === 'burn' && Math.random() < 0.3) applySt(en, 'burn', 3, false);
       if (en.st.sleep) { en.st.sleep = 0; msg.push('💥 敵人驚醒了！'); }
     } else {
@@ -469,39 +707,42 @@ async function doCombat(act){
         pl.mp -= sk.mp;
         if (sk.special === 'def') {
           defMult = pl.sUpg?.['s_def'] || (pl.job === 'nov' && pl.jLvl.nov >= 99) ? 0.25 : 0.5; msg.push(`🛡️ 進入防禦姿態。`);
-          if (defMult === 0.25) { let hv = Math.floor(getMaxHp(pl) * 0.1); pl.hp = Math.min(getMaxHp(pl), pl.hp + hv); msg.push(`💚 恢復 ${hv} HP。`); }
+          if (defMult === 0.25) { let hv = Math.floor(getMaxHp(pl) * 0.1); const hb = pl.hp; pl.hp = Math.min(getMaxHp(pl), pl.hp + hv); if (pl.hp > hb) fx('pl', '+' + (pl.hp - hb), 'heal'); msg.push(`💚 恢復 ${hv} HP。`); }
         }
         else if (sk.special === 'med') {
+          medUsed++; /* v3.7 D14：計次（入口已擋下超限，此處恆 ≤ MED_PER_BATTLE） */
           let isUp = pl.sUpg?.['s_med'] || (pl.job === 'nov' && pl.jLvl.nov >= 99);
-          let mv = isUp ? 50 : 20; pl.mp = Math.min(getMaxMp(pl), pl.mp + mv); msg.push(`🧘 冥想恢復 ${mv} MP。`);
-          if (isUp) { let hv = Math.floor(getMaxHp(pl) * 0.2); pl.hp = Math.min(getMaxHp(pl), pl.hp + hv); msg.push(`💚 恢復 ${hv} HP。`); }
+          let mv = isUp ? 50 : 20; pl.mp = Math.min(getMaxMp(pl), pl.mp + mv); msg.push(`🧘 冥想恢復 ${mv} MP（本場剩餘 ${MED_PER_BATTLE - medUsed} 次）。`);
+          if (isUp) { let hv = Math.floor(getMaxHp(pl) * 0.2); const hb = pl.hp; pl.hp = Math.min(getMaxHp(pl), pl.hp + hv); if (pl.hp > hb) fx('pl', '+' + (pl.hp - hb), 'heal'); msg.push(`💚 恢復 ${hv} HP。`); }
         }
         else if (sk.isCure || sk.isHeal || sk.healMp) {
           if (sk.isCure) { pl.st = {}; msg.push(`✨ [${sk.n}] 解除了異常狀態！`); }
-          if (sk.isHeal) { let hv = Math.floor(getMaxHp(pl) * sk.isHeal); pl.hp = Math.min(getMaxHp(pl), pl.hp + hv); msg.push(`💚 恢復 ${hv} 生命。`); }
+          if (sk.isHeal) { let hv = Math.floor(getMaxHp(pl) * sk.isHeal); const hb = pl.hp; pl.hp = Math.min(getMaxHp(pl), pl.hp + hv); if (pl.hp > hb) fx('pl', '+' + (pl.hp - hb), 'heal'); msg.push(`💚 恢復 ${hv} 生命。`); }
           if (sk.healMp) { let mv = Math.floor(getMaxMp(pl) * sk.healMp); pl.mp = Math.min(getMaxMp(pl), pl.mp + mv); msg.push(`💧 恢復 ${mv} 魔力。`); }
         }
         else {
-          let originJobLvl = pl.jLvl[sk.oj] || 1;
-          let skMult = 1 + (originJobLvl - 1) * 0.05;
-          let baseP = getAtk(pl); let baseM = pl.lvl * 8 + baseP * 0.8;
+          let skMult = skillJobMult(sk, pl); /* v3.6 D8a：改用共用 helper（與技能資訊窗顯示同源）；公式與原行內計算逐字相同 */
+          let baseP = getAtk(pl); let baseM = pl.lvl * 6 + baseP * 0.8; /* v3.3 平衡：魔法基底等級係數 Lv×8→×6（ATK×0.8 不動） */
           let dmgBase = sk.t === 'm' ? baseM : baseP;
           let dmg = Math.floor(dmgBase * sk.mul * skMult) + (sk.flat || 0) + (sk.lvlFlat ? pl.lvl * sk.lvlFlat : 0) - (en.def || 0);
-          if (sk.t === 'm') dmg += Math.floor((en.def || 0) / 2);
+          dmg += Math.floor((en.def || 0) / 2); /* v3.3 平衡 B1：物理技能比照魔法加回半額 DEF（實扣半額），與普攻（DEF×0.5）統一；魔法原式等價、數值不變 */
           if (sk.t === 'm' && hasPsv('p_eco', pl)) dmg = Math.floor(dmg * 1.25);
           dmg = Math.max(1, dmg);
           if (en.isMetal) {
             if (sk.t === 'm') { dmg = 0; msg.push(`✨ 魔法對金屬怪完全無效！`); }
-            else { if (Math.random() < 0.8) { dmg = 0; msg.push(`🍃 金屬怪極速閃避了！`); } else dmg = 1; }
+            else { if (Math.random() < 0.4) { dmg = 0; msg.push(`🍃 金屬怪極速閃避了！`); } else dmg = 1; } /* v3.5 D3：物理技能對金屬同普攻——閃避率 80%→40%、命中晶片傷 1 */
           } else {
-            if (en.weak === sk.t) { dmg = Math.floor(dmg * 1.5); msg.push('🔥 擊中弱點！'); }
+            if (en.weak === sk.t) { dmg = Math.floor(dmg * 1.5); msg.push('🔥 擊中弱點！'); if (dmg > 0) revealWeak(pl, en); /* v3.6 D16b：首次弱點命中→識破 */ }
             if (sk.instakill && !en.isBoss && Math.random() < sk.instakill) { dmg = en.hp; msg.push(`💀 [${sk.n}] 觸發一擊必殺！`); }
             else if (sk.hits) { dmg *= sk.hits; msg.push(`⚔️ [${sk.n}] 連續攻擊！造成 ${dmg} 傷。`); }
             else { msg.push(`✨ [${sk.n}] 造成 ${dmg} 傷。`); }
           }
           en.hp -= dmg; pDealtDmg = dmg;
-          if (sk.recoil) { let rc = Math.floor(dmg * sk.recoil); pl.hp -= rc; msg.push(`🩸 狂暴反傷 ${rc}。`); }
-          if (sk.ls && !en.isMetal) { let ls = Math.floor(dmg * sk.ls); pl.hp = Math.min(getMaxHp(pl), pl.hp + ls); msg.push(`🦇 吸取了 ${ls} 生命！`); }
+          /* v3.1 M1：技能傷害浮字；多段技能拆成每段一顆浮字（前段取整、末段補餘數，總和與結算 dmg 完全一致），由浮字層疊柱上推不重疊 */
+          if (dmg > 0) { const wk = (!en.isMetal && en.weak === sk.t) ? 'weak' : 'dmg'; if (sk.hits && sk.hits > 1) { const per = Math.floor(dmg / sk.hits); for (let hi = 0; hi < sk.hits; hi++) fx('en', '-' + (hi < sk.hits - 1 ? per : dmg - per * (sk.hits - 1)), wk); } else fx('en', '-' + dmg, wk); }
+          else if (en.isMetal) fx('en', 'MISS', 'miss');
+          if (sk.recoil) { let rc = Math.floor(dmg * sk.recoil); pl.hp -= rc; if (rc > 0) fx('pl', '-' + rc, 'dmg'); msg.push(`🩸 狂暴反傷 ${rc}。`); }
+          if (sk.ls && !en.isMetal) { let ls = Math.floor(dmg * sk.ls); const hb = pl.hp; pl.hp = Math.min(getMaxHp(pl), pl.hp + ls); if (pl.hp > hb) fx('pl', '+' + (pl.hp - hb), 'heal'); msg.push(`🦇 吸取了 ${ls} 生命！`); }
           if (sk.steal && !en.isMetal) { let g = Math.floor(Math.random() * 20) + 10; pl.g += g; msg.push(`🖐️ 偷到 ${g}G！`); }
           if (sk.eff && Math.random() < 0.8 && !en.isMetal) { applySt(en, sk.eff, sk.trn, false); }
           if (en.st.sleep && dmg > 0) { en.st.sleep = 0; msg.push('💥 敵人驚醒了！'); }
@@ -514,54 +755,67 @@ async function doCombat(act){
     else { msg.push('❌ 逃跑失敗！'); }
   }
   if (pDealtDmg > (pl.meta.maxDmg || 0)) pl.meta.maxDmg = pDealtDmg;
-  if (pl.st.bleed) { let bd = Math.floor(getMaxHp(pl) * 0.05); pl.hp -= bd; msg.push(`🩸 流血造成 ${bd} 傷害！`); pl.st.bleed--; }
+  if (pl.st.bleed) { let bd = pl.st.bleedTick || Math.floor(getMaxHp(pl) * 0.05); pl.hp -= bd; fx('pl', '-' + bd, 'dot'); msg.push(`🩸 流血造成 ${bd} 傷害！`); pl.st.bleed--; } /* v3.6 D13：玩家流血同公式——施加時以敵人 ATK×25% 快照 bleedTick；舊存檔進行中的流血無快照時回退 5% */
   if (en.hp <= 0) enDead = true;
+  if (enDead && !killFxPushed) { killFxPushed = true; fx('en', '擊破！', 'kill'); S.enHitFx = 'kill'; S.lastKill = { e: en.e, at: Date.now() }; } /* v3.1 M1：擊殺浮字＋殘影 */
   if (!enDead && !en.isMetal) {
-    if (en.st.poison) { let pd = Math.floor(en.mhp * 0.05); en.hp -= pd; msg.push(`🤢 敵人毒發受 ${pd} 傷！`); en.st.poison--; }
-    if (en.st.burn) { let bd = Math.floor(en.mhp * 0.08); en.hp -= bd; msg.push(`🔥 敵人燃燒受 ${bd} 傷！`); en.st.burn--; }
+    if (en.st.poison) { let pd = Math.floor(en.mhp * 0.05); en.hp -= pd; fx('en', '-' + pd, 'dot'); msg.push(`🤢 敵人毒發受 ${pd} 傷！`); en.st.poison--; }
+    if (en.st.burn) { let bd = Math.floor(en.mhp * 0.08); en.hp -= bd; fx('en', '-' + bd, 'dot'); msg.push(`🔥 敵人燃燒受 ${bd} 傷！`); en.st.burn--; }
     if (en.hp <= 0) enDead = true;
+    if (enDead && !killFxPushed) { killFxPushed = true; fx('en', '擊破！', 'kill'); S.enHitFx = 'kill'; S.lastKill = { e: en.e, at: Date.now() }; }
   }
   if (!enDead) {
-    await delay(250);
-    if (en.isMetal && Math.random() < 0.5) {
+    await cDelay(250); /* v3.1 M5：戰鬥速度縮放 */
+    if (en.isMetal && Math.random() < 0.3) { /* v3.5 D3：金屬逃跑率 50%→30%/回合 */
       msg.push(`💨 金屬史萊姆一溜煙地逃跑了！`);
       S.p = pl; S.enemy = null; S.scene = 'PLAY'; S.cMenu = 'MAIN'; isAnimating = false; pushLogs(msg); render(); return;
     }
-    let eCanAct = true;
+    let eCanAct = true; let enImmuneFresh = false;
     if (en.st.sleep) { eCanAct = false; msg.push('💤 敵人沉睡中...'); en.st.sleep--; }
     else if (en.st.stun) {
       eCanAct = false; msg.push('😵 敵人暈眩中！'); en.st.stun--;
-      if (en.st.stun <= 0) en.st.stunImmune = 1;
+      if (en.st.stun <= 0) { en.st.stunImmune = 1; enImmuneFresh = true; }
     }
     else if (en.st.freeze) { eCanAct = false; msg.push('🧊 敵人被凍結！'); en.st.freeze--; }
-    if (en.st.stunImmune) en.st.stunImmune--;
+    /* v3.1 stunImmune 修復（敵方同病同修）：原版在此設置後同段落即扣回 0。敵人回合在玩家之後，故抗性須跨到下一回合玩家行動才扣減：
+       本回合剛設置的（fresh）不扣，回合結束才扣舊的——效果上恰擋下下一回合玩家的一次暈眩，與玩家側的一回合窗口對稱 */
     if (eCanAct) {
       let dodPsvLvl = (pl.skills || []).includes('p_dod') ? (pl.sUpg?.['p_dod'] ? 2 : 1) : 0;
       let dodRate = hasPsv('p_swt', pl) ? 0.25 : (dodPsvLvl * 0.1);
-      if (dodRate > 0 && Math.random() < dodRate) { msg.push(`🍃 閃開了敵方攻擊！`); }
+      if (dodRate > 0 && Math.random() < dodRate) { fx('pl', 'MISS', 'miss'); msg.push(`🍃 閃開了敵方攻擊！`); }
       else {
         let ed = Math.max(1, Math.floor((en.atk || 0) * (0.8 + Math.random() * 0.4)) - getDef(pl));
         if (defMult < 1) ed = Math.floor(ed * defMult);
         if (pl.st.freeze) ed = Math.floor(ed * 1.5);
-        pl.hp -= ed; msg.push(`💥 ${en.n}攻擊，你受到 ${ed} 傷害。`);
+        /* v3.0 D1：Boss 單擊傷害上限＝玩家最大 HP 的 40%（僅 Boss；一般敵人不套用——報告未明定全域，採最小範圍）。在防禦/凍結倍率之後套用，保證滿血至少撐 3 擊 */
+        if (en.isBoss) { const cap = Math.floor(getMaxHp(pl) * 0.4); if (ed > cap) ed = cap; }
+        pl.hp -= ed; fx('pl', '-' + ed, 'dmg'); msg.push(`💥 ${en.n}攻擊，你受到 ${ed} 傷害。`);
         if (pl.st.sleep && ed > 0) { pl.st.sleep = 0; msg.push('💥 你被打醒了！'); }
         if (en.sp && Math.random() < 0.3) {
-          if (en.sp === 'lifesteal') { let ls = Math.floor(ed * 0.5); en.hp = Math.min(en.mhp, en.hp + ls); msg.push(`🦇 敵人吸取了 ${ls} 生命！`); }
-          else applySt(pl, en.sp, 3, true);
+          if (en.sp === 'lifesteal') { let ls = Math.floor(ed * 0.5); const hb = en.hp; en.hp = Math.min(en.mhp, en.hp + ls); if (en.hp > hb) fx('en', '+' + (en.hp - hb), 'heal'); msg.push(`🦇 敵人吸取了 ${ls} 生命！`); }
+          else applySt(pl, en.sp, (en.sp === 'sleep' || en.sp === 'freeze' || en.sp === 'stun') ? 1 : (en.sp === 'poison' ? 5 : 3), true); /* v3.0 D9：敵方控制改 1 回合（原版 3 回合）；v3.6 D13：敵方中毒同步改 5 回合，燃燒/流血維持 3 回合 */
         }
       }
     }
-    if (en.st.bleed) { let bd = Math.floor(en.mhp * 0.05); en.hp -= bd; msg.push(`🩸 敵人流血受 ${bd} 傷！`); en.st.bleed--; }
+    if (en.st.bleed) { let bd = en.st.bleedTick || Math.floor(en.mhp * 0.05); en.hp -= bd; fx('en', '-' + bd, 'dot'); msg.push(`🩸 敵人流血受 ${bd} 傷！`); en.st.bleed--; } /* v3.6 D13：流血改用施加時快照的 bleedTick（施放者 ATK×25%）；無快照（舊狀態）才回退舊 5% 公式 */
     if (en.hp <= 0) enDead = true;
+    if (enDead && !killFxPushed) { killFxPushed = true; fx('en', '擊破！', 'kill'); S.enHitFx = 'kill'; S.lastKill = { e: en.e, at: Date.now() }; }
+    if (en.st.stunImmune && !enImmuneFresh) en.st.stunImmune--; /* v3.1：敵方暈眩抗性回合結束扣減（fresh 的保留至下回合） */
   }
   if (pl.hp > 0) {
-    if (pl.st.poison) { let pd = Math.floor(getMaxHp(pl) * 0.05); pl.hp -= pd; msg.push(`🤢 你毒發受 ${pd} 傷！`); pl.st.poison--; }
-    if (pl.st.burn) { let bd = Math.floor(getMaxHp(pl) * 0.08); pl.hp -= bd; msg.push(`🔥 你燃燒受 ${bd} 傷！`); pl.st.burn--; }
+    if (pl.st.poison) { let pd = Math.floor(getMaxHp(pl) * 0.05); pl.hp -= pd; fx('pl', '-' + pd, 'dot'); msg.push(`🤢 你毒發受 ${pd} 傷！`); pl.st.poison--; }
+    if (pl.st.burn) { let bd = Math.floor(getMaxHp(pl) * 0.08); pl.hp -= bd; fx('pl', '-' + bd, 'dot'); msg.push(`🔥 你燃燒受 ${bd} 傷！`); pl.st.burn--; }
   }
+  if (pl.st.ctrlImmune) pl.st.ctrlImmune--; /* v3.0 D9：控制抗性在回合結束才扣減，確保擋下掙脫當回合敵方的那一次控制（恰好 1 回合） */
+  if (pl.st.stunImmune) pl.st.stunImmune--; /* v3.1 stunImmune 修復：玩家暈眩抗性同改回合結束扣減（原版回合開始設置即扣回、從未生效） */
   Object.keys(pl.st).forEach(k => { if (pl.st[k] <= 0) delete pl.st[k]; }); Object.keys(en.st).forEach(k => { if (en.st[k] <= 0) delete en.st[k]; });
-  if (act !== 'FLEE' && pCanAct && !enDead) await delay(200);
+  if (!pl.st.bleed) delete pl.st.bleedTick; if (!en.st.bleed) delete en.st.bleedTick; /* v3.6 D13：流血結束/被清除時快照一併清除，不留殘欄位 */
+  if (act !== 'FLEE' && pCanAct && !enDead) await cDelay(200); /* v3.1 M5 */
   if (pl.hp <= 0) {
     pl.meta.deaths = (pl.meta.deaths || 0) + 1;
+    /* v3.7 D4：死亡懲罰（輕量版）——扣身上金幣 15%（floor 取整），其餘全不動（不扣等級/裝備/藥水、檢查點復活規則不變）；BOT 死亡同走此路徑、同規則 */
+    const deathFee = Math.floor((pl.g || 0) * 0.15);
+    if (deathFee > 0) { pl.g -= deathFee; msg.push(`💸 死亡懲罰：失去 ${deathFee}G（15%）`); }
     S.p = pl; S.enemy = en; pushLogs([...msg, '你已死亡...']); S.scene = 'GAMEOVER'; S.auto = false; isAnimating = false; render(); return;
   }
   if (enDead) {
@@ -589,7 +843,7 @@ async function doCombat(act){
     }
     if (leveledUp) { pl.hp = getMaxHp(pl); pl.mp = getMaxMp(pl); msg.push(`>>> 升級至 LV.${pl.lvl} <<<`); }
     if (en.isBoss) {
-      msg.push(`### 突破地圖！進入下個次元... ###`); pl.mapLvl++; pl.x = 1; pl.y = 1; pl.hp = getMaxHp(pl); pl.mp = getMaxMp(pl); S.p = pl; S.enemy = null; S.scene = 'PLAY'; genMap();
+      msg.push(`### 突破地圖！進入下個次元... ###`); pl.mapLvl++; pl.x = 1; pl.y = 1; pl.hp = getMaxHp(pl); pl.mp = getMaxMp(pl); S.p = pl; S.enemy = null; S.scene = 'PLAY'; genMap(); setCheckpoint(); /* v3.2 檢查點：進入新樓層時更新快照 */
     } else { S.p = pl; S.enemy = null; S.scene = 'PLAY'; }
     S.cMenu = 'MAIN'; isAnimating = false; pushLogs(msg); render(); return;
   }
@@ -599,14 +853,17 @@ async function doCombat(act){
 /* ---------- 區段 8：移動與遭遇（機率與原版相同） ---------- */
 function move(dx, dy){
   if (S.scene !== 'PLAY' || S.menu !== 'MAIN' || S.mapData.length === 0 || isAnimating) return;
+  S.fx = []; S.enHitFx = null; S.plHitFx = null; /* v3.1 M1：移動時清掉上一回合浮字 */
   let pl = clone(S.p); const nx = pl.x + dx, ny = pl.y + dy;
   if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H && S.mapData[ny]?.[nx] !== '#') {
     const t = S.mapData[ny][nx]; pl.x = nx; pl.y = ny;
     if (t === '$') {
       const r = Math.random();
       if (r < 0.4) {
-        let baseG = Math.floor(Math.random() * 30) + 10;
-        let g = Math.floor(baseG * Math.pow(1.3, Math.max(0, pl.mapLvl - 1)));
+        /* v3.5 D6：寶箱金改錨敵人金——期望 ≈ 同圖敵人平均金 ×10 × 1.04^(無盡層)（主線無盡層＝0）；隨機形狀維持原相對分布（均勻 10..39／原期望 24.5），只換錨。原公式 24.5×1.3^(圖-1) 在無盡第 30 層單箱期望約 194 萬 G，為同層敵人金的 860 倍 */
+        const egList = ENEMIES[Math.min(pl.mapLvl, 14)];
+        const chestEV = (egList.reduce((s, e) => s + e.g, 0) / egList.length) * 10 * Math.pow(1.04, Math.max(0, pl.mapLvl - 14));
+        let g = Math.floor(chestEV * (Math.floor(Math.random() * 30) + 10) / 24.5);
         pl.g += g; print(`🎁 開啟寶箱，獲得 ${g} 🪙！`);
       }
       else if (r < 0.65) { let isHp = Math.random() > 0.5; pl.pot[isHp ? 'hp' : 'mp']++; print(`🎁 開啟寶箱，獲得${isHp ? '生命' : '魔力'}藥水！`); }
@@ -618,17 +875,19 @@ function move(dx, dy){
       let newMap = clone(S.mapData); newMap[ny][nx] = '.'; S.mapData = newMap;
     }
     else if (t === 'T') { if (pl.hp < getMaxHp(pl) || pl.mp < getMaxMp(pl) || Object.keys(pl.st).length > 0) { pl.hp = getMaxHp(pl); pl.mp = getMaxMp(pl); pl.st = {}; print('🏥 回到城鎮，狀態完全恢復。'); } }
-    else if (t === 'B') { S.enemy = getBossForLevel(pl.mapLvl); print('⚠️ 遭遇首領！'); S.scene = 'COMBAT'; S.cMenu = 'MAIN'; }
+    else if (t === 'B') { S.enemy = getBossForLevel(pl.mapLvl); S.bossIntro = { n: S.enemy.n, e: S.enemy.e, mapLvl: pl.mapLvl }; print('⚠️ 遭遇首領！'); S.scene = 'COMBAT'; S.cMenu = 'MAIN'; } /* v3.1 M4：觸發 Boss 登場式 */
     else if (t === 'M') {
-      let mhp = 15;
-      let xpGained = Math.floor(5000 * Math.pow(1.5, Math.max(1, pl.mapLvl - 1)));
-      S.enemy = { n: '金屬史萊姆', hp: mhp, mhp: mhp, atk: 50 * pl.mapLvl, def: 99999, xp: xpGained, g: Math.floor(xpGained / 2), e: '🛡️', isMetal: true, st: {} };
+      let mhp = 5; /* v3.5 D3：金屬 HP 15→5（晶片傷累積得到） */
+      let bossRef = getBossForLevel(pl.mapLvl); /* v3.5 D3：XP/金幣改錨同圖 Boss 的 2.5 倍定額（原 XP＝5000×1.5^(圖-1) 不封頂、為同圖 Boss 的 7–50 倍；金幣原為 XP 一半、同樣膨脹，一併同錨） */
+      S.enemy = { n: '金屬史萊姆', hp: mhp, mhp: mhp, atk: 50 * pl.mapLvl, def: 99999, xp: Math.round(bossRef.xp * 2.5), g: Math.round(bossRef.g * 2.5), e: '🛡️', isMetal: true, st: {} };
       let newMap = clone(S.mapData); newMap[ny][nx] = '.'; S.mapData = newMap;
       print('⚠️ 遭遇了極其罕見的金屬史萊姆！'); S.scene = 'COMBAT'; S.cMenu = 'MAIN';
     }
     else if (t === '"' && Math.random() < 0.3) { S.enemy = getEnemyForLevel(pl.mapLvl); print('💢 草叢竄出魔物！'); S.scene = 'COMBAT'; S.cMenu = 'MAIN'; }
     else if (t === '.' && Math.random() < 0.08) { S.enemy = getEnemyForLevel(pl.mapLvl); print('💢 遭遇魔物！'); S.scene = 'COMBAT'; S.cMenu = 'MAIN'; }
     S.p = pl;
+    if (t === 'T') setCheckpoint(); /* v3.2 檢查點：回到城鎮（T 格）時更新快照（含 BOT 路過/回城） */
+    if (S.scene === 'COMBAT') medUsed = 0; /* v3.7 D14：move() 僅在 PLAY 場景被呼叫，此處進 COMBAT 必為新戰鬥開始（Boss/金屬/草叢/平地四路徑共用此歸零點） */
   }
   render();
 }
@@ -639,7 +898,7 @@ function evalAutoSkill(skId){
   if (sk.isHeal && sk.isCure) return S.p.hp <= getMaxHp() * 0.7 || Object.keys(S.p.st || {}).length > 0;
   if (sk.isHeal) return S.p.hp <= getMaxHp() * 0.6;
   if (sk.isCure) return Object.keys(S.p.st || {}).length > 0;
-  if (sk.special === 'med') return S.p.mp <= getMaxMp() * 0.4;
+  if (sk.special === 'med') return medUsed < MED_PER_BATTLE && S.p.mp <= getMaxMp() * 0.4; /* v3.7 D14：BOT 同步尊重冥想上限，達上限改走其他行動，避免每 tick 空轉重選冥想 */
   if (sk.special === 'def') return S.p.hp <= getMaxHp() * 0.4;
   return true;
 }
@@ -661,7 +920,7 @@ function scheduleAuto(){
         while (pl.pot.hp < 5 && pl.g >= 10) { pl.pot.hp++; pl.g -= 10; }
         while (pl.pot.mp < 2 && pl.g >= 15) { pl.pot.mp++; pl.g -= 15; }
         while (pl.pot.cure < 1 && pl.g >= 20) { pl.pot.cure++; pl.g -= 20; }
-        pl.x = 1; pl.y = 1; pl.hp = getMaxHp(pl); pl.mp = getMaxMp(pl); pl.st = {}; S.p = pl; print('🤖 殘血自動回城採購。'); render(); return;
+        pl.x = 1; pl.y = 1; pl.hp = getMaxHp(pl); pl.mp = getMaxMp(pl); pl.st = {}; S.p = pl; setCheckpoint(); print('🤖 殘血自動回城採購。'); render(); return; /* v3.2：BOT 回城視同回到城鎮，更新檢查點 */
       }
       const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dx, dy]) => { const nx = S.p.x + dx, ny = S.p.y + dy; return nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H && S.mapData[ny]?.[nx] !== '#' && S.mapData[ny]?.[nx] !== 'B' && S.mapData[ny]?.[nx] !== 'M'; });
       if (dirs.length) { const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)]; move(dx, dy); }
@@ -689,32 +948,95 @@ function scheduleAuto(){
 }
 
 /* ---------- 區段 10：城鎮指令（價格/條件與原版相同） ---------- */
+/* v3.6 D16c：職業升級費用的單一真相——城鎮顯示與實際扣款（jobUpgOnce）共用此函式。
+   修 VERIFY 疑點 1：舊顯示在 renderTown 以「被列職業的 tier × 目前職業的等級」混算，與扣款公式雙軌，僅目前職業列恰好一致 */
+/* v3.7 D12：初心者單級價改階梯封頂（僅 nov，其他職業仍走下方原公式）——Lv.1–20 照 cl×100（100…2,000）、
+   Lv.21–50 封頂 2,000、Lv.51–98 封頂 2,500；升滿 1→99 總價 485,100 → 201,000。費用一律以目前等級即時計算，
+   已升級中的存檔只按「下一級現行價」扣款，不追溯改價、不跳級 */
+const novUpgCost = (cl) => cl <= 20 ? cl * 100 : (cl <= 50 ? 2000 : 2500);
+const jobUpgCost = (pl) => { const cl = pl.jLvl[pl.job] || 1; if (pl.job === 'nov') return novUpgCost(cl); const tier = JOBS[pl.job]?.tier || 1; return (cl * 100) + (tier === 1 ? 0 : (tier === 2 ? 1000 : 1500)); };
+/* v3.6 D7：累計強化投資反推——eqUpgOnce 每級成本 = 20 + 當時等級×20（固定費用表），累計 L 級投資 = Σ(20+20k) = 10L(L+1)，
+   與逐級實際扣款同源（驗證 +1..+10 逐級總和一致）；賣出退費以此為準，不需新增存檔欄位 */
+const upgInvestFor = (lvl) => 10 * (lvl || 0) * ((lvl || 0) + 1);
+/* v3.1 D5a：單步邏輯抽成 helper 供單步與批量共用——每級仍逐級結算、逐級學技能/進階，批量與逐級買結果完全一致 */
+function eqUpgOnce(pl, val){
+  const eqId = pl.eq?.[val]; if (!eqId || ITEMS[eqId]?.t === 'c') return { ok: false, cost: 0 };
+  const cl = pl.upg[eqId] || 0, c = 20 + cl * 20;
+  if (pl.g < c) return { ok: false, cost: c };
+  pl.g -= c; pl.upg[eqId] = cl + 1;
+  return { ok: true, cost: c, eqId, lvl: cl + 1 };
+}
+function jobUpgOnce(pl){
+  const cl = pl.jLvl[pl.job] || 1;
+  const c = jobUpgCost(pl); /* v3.6 D16c：扣款改讀共用 helper（公式與原行內計算逐字相同） */
+  if (pl.g < c) return { ok: false, cost: c, learned: [] };
+  pl.g -= c; pl.jLvl[pl.job] = cl + 1; const learned = [];
+  if (!pl.sUpg) pl.sUpg = {};
+  (JOBS[pl.job]?.s?.[cl + 1] || []).forEach(s2 => {
+    if (!pl.skills.includes(s2)) { pl.skills.push(s2); learned.push({ k: 'new', n: SKILLS[s2]?.n || '' }); }
+    else if (!pl.sUpg[s2]) { pl.sUpg[s2] = 1; learned.push({ k: 'up', n: SKILLS[s2]?.n || '' }); }
+  });
+  if (pl.job === 'nov' && (cl + 1) === 99 && !pl.skills.includes('p_ult')) {
+    pl.skills.push('p_ult'); pl.sUpg['s_def'] = 1; pl.sUpg['s_med'] = 1;
+    learned.push({ k: 'egg', n: '大器晚成' });
+  }
+  if ((cl + 1) > pl.meta.maxJLvl) { pl.meta.maxJLvl = cl + 1; pl.meta.maxJob = pl.job; }
+  return { ok: true, cost: c, lvl: cl + 1, learned };
+}
+/* v3.5 D10：城鎮裝備商——販售目前進度當 tier 白裝（武器/防具/飾品），tier 公式與掉落一致（min(7, ceil(圖/2))，圖即玩家已解鎖的最高圖 mapLvl）；
+   定價＝該裝備賣價 ×3.5 取整；買入進背包走既有背包/裝備流程（與掉落同物同數值、不自動換裝）；定位為補品：可重複購買、無限供應，故無售罄/全買齊狀態 */
+const SHOP_PRICE_MULT = 3.5;
+const shopTierFor = (pl) => Math.min(7, Math.ceil((pl.mapLvl || 1) / 2));
+const shopPrice = (id) => Math.round((ITEMS[id]?.sell || 0) * SHOP_PRICE_MULT);
+const shopItemsFor = (pl) => { const t = shopTierFor(pl); return [`w${t}`, `a${t}`, `c${t}`].filter(id => ITEMS[id]); };
 function townCmd(act, val){
+  if (act !== 'upg_bulk' && act !== 'upg_eq_bulk') S.townSummary = ''; /* v3.1 D5a：非批量操作清除舊彙總 */
   let pl = clone(S.p);
   if (!pl.pot) pl.pot = { hp: 0, mp: 0, cure: 0, mBoom: 0 }; if (!pl.inv) pl.inv = []; if (!pl.upg) pl.upg = {}; if (!pl.skills) pl.skills = []; if (!pl.jLvl) pl.jLvl = { nov: 1 };
   if (!pl.meta) pl.meta = { deaths: 0, maxDmg: 0, maxJob: 'nov', maxJLvl: 1 };
   if (act === 'buy') {
     let c = val === 'hp' ? 10 : val === 'mp' ? 15 : 20;
     if (pl.g >= c){ pl.g -= c; pl.pot[val] = (pl.pot[val] || 0) + 1; print(`購買 ${val === 'cure' ? '萬能' : '藥'}水 (持: ${pl.pot[val]})`); } else print('❌ 金幣不足');
+  } else if (act === 'buy_eq') {
+    /* v3.5 D10：裝備商購買——只認當 tier 清單內的裝備（防跨 tier 誤購），金幣不足擋下；買入進背包（pl.inv），與掉落同物同數值，之後走既有裝備/變賣流程 */
+    if (!shopItemsFor(pl).includes(val)) { print('❌ 裝備商目前沒有販售這件裝備'); }
+    else {
+      const price = shopPrice(val);
+      if (pl.g >= price) { pl.g -= price; pl.inv.push(val); print(`🛒 向裝備商買入 [${ITEMS[val].n}]（-${price}G，已放入背包）`); }
+      else print('❌ 金幣不足，買不起這件裝備');
+    }
   } else if (act === 'sell') {
-    let idx = pl.inv.indexOf(val); if (idx !== -1) { pl.inv.splice(idx, 1); pl.g += ITEMS[val]?.sell || 0; print(`賣出得 ${ITEMS[val]?.sell || 0}G`); }
+    let idx = pl.inv.indexOf(val);
+    if (idx !== -1) {
+      pl.inv.splice(idx, 1);
+      const base = ITEMS[val]?.sell || 0;
+      /* v3.6 D7：強化退費——賣出已強化裝備「最後一件持有」（背包無同款、且未裝備同款）時，退還累計強化投資 50%，
+         並將該裝備強化等級歸零：強化是隨該件裝備賣掉的，歸零可防同一筆投資被重複退費；仍持有同款時不退費、強化不動。
+         換裝不觸發（僅賣出）。退費 = floor(投資 × 0.5)；投資恆為 20 的倍數，實務上恆為整數 */
+      let refund = 0; const uLvl = pl.upg?.[val] || 0;
+      const stillOwns = pl.inv.includes(val) || pl.eq?.w === val || pl.eq?.a === val || pl.eq?.c === val;
+      if (uLvl > 0 && !stillOwns) { refund = Math.floor(upgInvestFor(uLvl) * 0.5); pl.upg[val] = 0; }
+      pl.g += base + refund;
+      print(refund ? `賣出得 ${base + refund}G（含強化退費 ${refund}G）` : `賣出得 ${base}G`);
+    }
   } else if (act === 'upg') {
-    let cl = pl.jLvl[pl.job] || 1; let tier = JOBS[pl.job].tier || 1;
-    let c = (cl * 100) + (tier === 1 ? 0 : (tier === 2 ? 1000 : 1500));
-    if (pl.g >= c) {
-      pl.g -= c; pl.jLvl[pl.job] = cl + 1; let m = `✨ 職業升至 LV.${cl + 1}`;
-      if (!pl.sUpg) pl.sUpg = {};
-      (JOBS[pl.job]?.s?.[cl + 1] || []).forEach(s => {
-        if (!pl.skills.includes(s)) { pl.skills.push(s); m += `，學會[${SKILLS[s]?.n || ''}]`; }
-        else { if (!pl.sUpg[s]){ pl.sUpg[s] = 1; m += `，[${SKILLS[s]?.n}] 進階為 [+] 威力！`; } }
-      });
-      if (pl.job === 'nov' && (cl + 1) === 99 && !pl.skills.includes('p_ult')) {
-        pl.skills.push('p_ult'); pl.sUpg['s_def'] = 1; pl.sUpg['s_med'] = 1;
-        m += '\n🎉【彩蛋解鎖】初心者達到化境！\n習得[大器晚成]，且[防禦][冥想]極致進化！';
-      }
-      if ((cl + 1) > pl.meta.maxJLvl) { pl.meta.maxJLvl = cl + 1; pl.meta.maxJob = pl.job; }
+    const r = jobUpgOnce(pl); /* v3.1 D5a：與批量共用同一單步邏輯，訊息格式與原版單步完全相同 */
+    if (r.ok) {
+      let m = `✨ 職業升至 LV.${r.lvl}`;
+      r.learned.forEach(L => { m += L.k === 'egg' ? '\n🎉【彩蛋解鎖】初心者達到化境！\n習得[大器晚成]，且[防禦][冥想]極致進化！' : L.k === 'up' ? `，[${L.n}] 進階為 [+] 威力！` : `，學會[${L.n}]`; });
       print(m);
     } else print('❌ 金幣不足升級');
+  } else if (act === 'upg_bulk') {
+    /* v3.1 D5a：職業升級批量——val='10' 連升 10 級；val='max' 升到金幣不足為止（職業等級無硬上限，初心者 99 彩蛋由單步邏輯處理）。逐級結算，彙總顯示於城鎮畫面 */
+    const want = val === 'max' ? 9999 : 10;
+    const from = pl.jLvl[pl.job] || 1; let count = 0, spent = 0; const learnedAll = [];
+    while (count < want) { const r = jobUpgOnce(pl); if (!r.ok) break; count++; spent += r.cost; learnedAll.push(...r.learned); }
+    if (count === 0) print('❌ 金幣不足升級');
+    else {
+      const learnedTxt = learnedAll.map(L => L.k === 'egg' ? '🎉彩蛋解鎖[大器晚成]' : L.k === 'up' ? `[${L.n}]進階[+]` : `學會[${L.n}]`);
+      S.townSummary = `✨ ${JOBS[pl.job]?.n || ''} 職業等級 LV.${from} → LV.${from + count}（共升 ${count} 級，花費 ${spent}G）` + (learnedTxt.length ? `<br>📚 ${learnedTxt.join('、')}` : '');
+      print(`✨ 批量升級：職業 LV.${from} → LV.${from + count}（${count} 級，-${spent}G）` + (learnedTxt.length ? `；${learnedTxt.join('、')}` : ''));
+    }
   } else if (act === 'job') {
     if (pl.jLvl[val]) { pl.job = val; print(`🔁 免費切換為職業 ${JOBS[val]?.n}！`); }
     else {
@@ -727,8 +1049,19 @@ function townCmd(act, val){
     }
   } else if (act === 'upg_eq') {
     let eqId = pl.eq?.[val]; if (!eqId || ITEMS[eqId]?.t === 'c') { S.p = pl; render(); return; }
-    let cl = pl.upg[eqId] || 0, c = 20 + cl * 20;
-    if (pl.g >= c) { pl.g -= c; pl.upg[eqId] = cl + 1; print(`🔨 強化成功：${ITEMS[eqId]?.n || ''} (+${getUpgVal(eqId, cl + 1, val === 'w')})`); } else print('❌ 金幣不足強化');
+    const r = eqUpgOnce(pl, val); /* v3.1 D5a：與批量共用同一單步邏輯 */
+    if (r.ok) print(`🔨 強化成功：${ITEMS[eqId]?.n || ''} (+${getUpgVal(eqId, r.lvl, val === 'w')})`); else print('❌ 金幣不足強化');
+  } else if (act === 'upg_eq_bulk') {
+    /* v3.1 D5a：裝備強化批量——val='w10'|'wmax'|'a10'|'amax'。逐級結算，買滿＝升到金幣不足為止（強化無等級上限，成本線性成長自然收斂） */
+    const slot = val.charAt(0); const want = val.slice(1) === 'max' ? 9999 : 10;
+    const eqId = pl.eq?.[slot]; if (!eqId || ITEMS[eqId]?.t === 'c') { S.p = pl; render(); return; }
+    const from = pl.upg[eqId] || 0; let count = 0, spent = 0;
+    while (count < want) { const r = eqUpgOnce(pl, slot); if (!r.ok) break; count++; spent += r.cost; }
+    if (count === 0) print('❌ 金幣不足強化');
+    else {
+      S.townSummary = `🔨 ${ITEMS[eqId]?.n || ''} 強化 +${from} → +${from + count}（共 ${count} 次，花費 ${spent}G，現加成 +${getUpgVal(eqId, from + count, slot === 'w')}）`;
+      print(`🔨 批量強化：${ITEMS[eqId]?.n || ''} +${from} → +${from + count}（${count} 次，-${spent}G）`);
+    }
   }
   S.p = pl; render();
 }
@@ -788,10 +1121,11 @@ function useFieldSkill(skId){
 /* ---------- 區段 12：畫面渲染（原生 DOM，結構對應原版 JSX） ---------- */
 function esc(s){ return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function logStyle(l){
+  if (l.includes('遭遇首領') || l.includes('###')) return `color:${getTheme(S.p.mapLvl).accent};font-weight:700;`; /* v3.4 M3：紀錄關鍵字（遭遇首領/突破地圖）改用目前地圖主題強調色，與 Boss 名牌共用 */
   if (l.includes('***')) return 'color:#facc15;font-weight:700;';
   if (l.includes('受') || l.includes('陷入') || l.includes('❌')) return 'color:#f87171;';
   if (l.includes('獲得') || l.includes('換上')) return 'color:#60a5fa;font-weight:700;';
-  if (l.includes('###') || l.includes('🎉')) return 'color:#c084fc;font-weight:700;';
+  if (l.includes('🎉')) return 'color:#c084fc;font-weight:700;';
   return 'color:#22c55e;';
 }
 function getSortedSkills(type){
@@ -799,6 +1133,14 @@ function getSortedSkills(type){
     let isDefA = (a === S.p.defM || a === S.p.defS); let isDefB = (b === S.p.defM || b === S.p.defS);
     if (isDefA && !isDefB) return -1; if (!isDefA && isDefB) return 1; return 0;
   });
+}
+/* v3.1 M1：浮字疊柱——最新一顆在錨點（bottom:0），舊的依序上推；步進 16px ≈ 行高 22px × 0.72（鋼球實機確認的浮字疊柱係數）＋1px */
+function floatSpans(list){ return list.map((f, i) => `<span class="float-num float-${f.kind}" style="bottom:${(list.length - 1 - i) * 16}px;">${esc(f.txt)}</span>`).join(''); }
+/* v3.1：浮字/登場式/擊殺殘影的自動清除計時（長度隨戰鬥速度縮放） */
+function armTimers(){
+  if (S.fx.length && !fxTimer) { const d = S.bspd === 2 ? 80 : S.bspd === 1 ? 750 : 1400; fxTimer = setTimeout(() => { fxTimer = null; S.fx = []; S.enHitFx = null; S.plHitFx = null; render(); }, d); }
+  if (S.bossIntro && !introTimer) { const d = S.bspd === 2 ? 60 : S.bspd === 1 ? 550 : 1100; introTimer = setTimeout(() => { introTimer = null; if (S.bossIntro) { S.bossIntro = null; render(); } }, d); }
+  if (S.lastKill && !killTimer) { const d = S.bspd === 2 ? 80 : 900; killTimer = setTimeout(() => { killTimer = null; S.lastKill = null; render(); }, d); }
 }
 function renderSaveModal(){
   if (!S.saveModal.show) return '';
@@ -818,6 +1160,14 @@ function renderSaveModal(){
     </div>
   </div>`;
 }
+/* v3.6.2：捲動容器的「面板身分」紀錄（key → 身分字串，只存模組變數、不進存檔）。
+   身分相同＝同面板重繪（保留捲動）；身分不同或上次不在畫面中＝首次開啟（歸零）。 */
+let scrollViews = {};
+function scrollViewId(k){
+  if (k === 'cskills') return 'cskills:' + S.cMenu; /* 魔法/特技共用同一 key，須以 cMenu 分身分 */
+  if (k === 'citems') return 'citems:ITEM';
+  return k; /* town / skill / sell / logfull：key 本身即面板 id */
+}
 function render(){
   const app = document.getElementById('app');
   if (!app) return;
@@ -830,14 +1180,18 @@ function render(){
   if (S.scene === 'START' || S.scene === 'GAMEOVER') {
     html = `<div class="app-col"><div class="screen-center">`;
     if (S.scene === 'START') {
+      /* v3.2：START 自動偵測存檔——有檔顯示「▶ 繼續冒險」；新遊戲在有檔時需二次確認（自動存檔會覆寫舊檔） */
+      const canContinue = hasSave();
       html += `<pre class="title-art">=============================\n  勇 者 口 袋 大 冒 險\n   - ENDLESS EDITION -\n=============================</pre>
-        <button class="btn-start" data-act="start">[ START GAME ]</button>
+        ${canContinue ? `<button class="btn-start" data-act="continue">[ ▶ 繼續冒險 ]</button>` : `<button class="btn-start" data-act="start">[ START GAME ]</button>`}
         <div style="display:flex;flex-direction:column;gap:.75rem;margin-top:1.25rem;width:100%;align-items:center;">
-          <button class="btn-sub" data-act="load">[ 📂 讀取本地存檔 ]</button>
+          ${canContinue ? (S.confirmNew
+            ? `<button class="btn-sub" data-act="start" style="border-color:#ef4444;color:#f87171;">[ ⚠️ 會覆蓋目前存檔，確定重新開始？ ]</button>`
+            : `<button class="btn-sub" data-act="start">[ 🆕 新遊戲 ]</button>`) : ''}
           <button class="btn-sub" data-act="importOpen">[ 📥 匯入繼承碼 ]</button>
         </div>
         ${S.startMsg ? `<div style="margin-top:1rem;color:#f87171;font-weight:700;font-size:.875rem;">${esc(S.startMsg)}</div>` : ''}
-        <div class="version-tag">v2.0</div>`;
+        <div class="version-tag">v3.8</div>`;
     } else {
       html += `<div style="display:flex;flex-direction:column;align-items:center;width:100%;max-width:24rem;">
         <div style="color:#ef4444;margin-bottom:.5rem;font-size:2.25rem;font-weight:900;animation:pulse-anim 1.5s infinite;">*** YOU DIED ***</div>
@@ -849,16 +1203,20 @@ function render(){
             👑 最高職業等級：${esc(JOBS[p.meta?.maxJob || 'nov']?.n || '')} (JLv.${p.meta?.maxJLvl || 1})
           </div>
         </div>
+        <div style="color:#d1d5db;font-size:.875rem;text-align:center;margin-bottom:1rem;">進度（等級・金幣・裝備）全數保留，將在檢查點醒來。</div>
         <div style="display:flex;flex-direction:column;gap:1rem;width:100%;">
-          <button data-act="revive" style="border:2px solid #eab308;color:#eab308;background:rgba(113,63,18,.3);padding:.75rem 1.5rem;font-size:1.125rem;font-weight:700;width:100%;">[ 👼 保留狀態 在城鎮復活 ]</button>
+          <button data-act="revive" style="border:2px solid #eab308;color:#eab308;background:rgba(113,63,18,.3);padding:.75rem 1.5rem;font-size:1.125rem;font-weight:700;width:100%;">[ ✨ 在檢查點醒來 ]</button>
           <button data-act="start" style="border:2px solid #991b1b;color:#ef4444;background:rgba(127,29,29,.3);padding:.75rem 1.5rem;font-size:1rem;font-weight:700;width:100%;">[ 💀 刪除紀錄 重新開始 ]</button>
         </div>
-        <div class="version-tag">v2.0</div>
+        <div class="version-tag">v3.8</div>
       </div>`;
     }
     html += `</div></div>` + renderSaveModal();
+    scrollViews = {}; /* v3.6.2：經 START/GAMEOVER 場景後，所有面板下次出現一律視為首次開啟 */
     app.innerHTML = html;
     bindDynamicInputs();
+    armTimers();
+    autosave(); /* v3.2：GAMEOVER 亦存（死亡進度入檔，檢查點不動）；START 場景內部自動跳過 */
     scheduleAuto();
     return;
   }
@@ -869,19 +1227,19 @@ function render(){
   if ((S.scene === 'PLAY' || S.scene === 'COMBAT') && p.hp > 0 && p.hp < getMaxHp() * 0.25) html += `<div class="hp-critical-vignette"></div>`;
   html += `<div class="sysbar">
       <button data-act="font">🔠 字體: ${['小', '中', '大'][S.fontLevel]}</button>
-      <span style="color:#4b5563;">v2.0</span>
+      <span style="color:#4b5563;">v3.8</span>
       <div style="display:flex;gap:.25rem;font-weight:700;">
         <button data-act="pwr" title="BOT 速度切換">🤖速度:${S.pwr ? '慢' : '快'}</button>
-        <button data-act="save">💾 存檔</button>
-        <button data-act="load">📂 讀檔</button>
+        <button data-act="bspd" title="戰鬥速度切換（×1/×2/跳過；不影響 BOT 速度）">⚡戰速:${['×1', '×2', '跳過'][S.bspd]}</button>
         <button data-act="export">📤 匯出</button>
         <button data-act="importOpen">📥 匯入</button>
       </div>
     </div>`;
   html += renderInfoModal() + renderSellModal() + renderLogModal() + renderSaveModal();
   /* 狀態頭 */
-  html += `<div class="status-head">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;color:#facc15;font-weight:700;margin-bottom:2px;">
+  html += `<div class="status-head" style="position:relative;">
+    ${S.fx.some(f => f.t === 'pl') ? `<div class="float-zone-pl">${floatSpans(S.fx.filter(f => f.t === 'pl'))}</div>` : ''}
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;color:#facc15;font-weight:700;margin-bottom:0;">
       <div style="display:flex;align-items:center;gap:.25rem;flex:1;min-width:0;padding-right:.5rem;">
         [ ${S.editName
           ? `<input id="nameInput" type="text" maxlength="6" value="${esc(S.tempN)}" style="color:#000;padding:0 .25rem;border-radius:.25rem;width:5rem;text-align:center;font-size:16px;">`
@@ -890,7 +1248,7 @@ function render(){
       </div>
       <span style="color:#22d3ee;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;text-align:right;flex-shrink:0;">${esc(getMapName(p.mapLvl))}</span>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;color:#d1d5db;margin-bottom:.375rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;color:#d1d5db;margin-bottom:.25rem;">
       <div style="display:flex;align-items:center;gap:.25rem;min-width:0;padding-right:.5rem;">
         <span data-act="info" data-t="job" data-id="${esc(p.job || 'nov')}" style="text-decoration:underline;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(JOBS[p.job || 'nov']?.n || '')} JLv.${p.jLvl?.[p.job || 'nov'] || 1}</span>
         ${stIcons(p.st)}
@@ -899,7 +1257,7 @@ function render(){
     </div>
     <div style="display:flex;flex-direction:column;gap:.25rem;width:100%;">
       <div style="display:flex;gap:.5rem;width:100%;">
-        <div class="bar-wrap" style="flex:1;height:1rem;${p.hp < getMaxHp() * 0.3 ? 'box-shadow:0 0 6px rgba(248,113,113,.8);border-color:#ef4444;' : ''}">
+        <div class="bar-wrap" style="flex:1;height:1rem;${S.plHitFx ? 'animation:plshake .3s ease-out;' : ''}${p.hp < getMaxHp() * 0.3 ? 'box-shadow:0 0 6px rgba(248,113,113,.8);border-color:#ef4444;' : ''}">
           <div class="bar-fill" style="width:${Math.min(100, Math.max(0, p.hp) / getMaxHp() * 100)}%;background:${p.hp < getMaxHp() * 0.3 ? '#ef4444' : '#b91c1c'};"></div>
           <div class="bar-label">HP: ${p.hp}/${getMaxHp()}</div>
         </div>
@@ -921,58 +1279,99 @@ function render(){
   html += `</div>
     <div class="log-box">
       <div class="log-scroll scrollable" data-scroll="log" data-act="logOpen">
-        <div class="log-hint">點擊展開全紀錄</div>
         ${S.logs.map(l => `<div style="margin-bottom:2px;${logStyle(l)}">${esc(l)}</div>`).join('')}
       </div>
+      <div class="log-foot" data-act="logOpen">點擊展開全紀錄</div>
     </div>
   </div>`;
   html += renderControls();
   html += `</div>`;
   app.innerHTML = html;
+  const nextScrollViews = {};
   app.querySelectorAll('[data-scroll]').forEach(el => {
     const k = el.getAttribute('data-scroll');
-    if (k === 'log') el.scrollTop = el.scrollHeight;
-    else if (savedScroll[k] != null) el.scrollTop = savedScroll[k];
+    if (k === 'log') { el.scrollTop = el.scrollHeight; return; }
+    const vid = scrollViewId(k);
+    nextScrollViews[k] = vid;
+    /* v3.6.2：身分相同才還原捲動（同面板買賣/使用/切字體不跳位）；首次開啟或切換面板歸零 */
+    el.scrollTop = (scrollViews[k] === vid && savedScroll[k] != null) ? savedScroll[k] : 0;
   });
+  scrollViews = nextScrollViews; /* 不在本次畫面中的容器身分一併清除，關閉重開＝首次開啟 */
   bindDynamicInputs();
+  armTimers();
+  autosave(); /* v3.2：全自動存檔——指紋比對，狀態變了才安靜寫入 */
   scheduleAuto();
 }
 function renderMap(){
   const p = S.p;
+  const th = getTheme(p.mapLvl); /* v3.4 M3：本圖主題（無盡為該層輪換主題，見 themeIdxForLvl） */
   let cells = '';
   S.mapData.forEach((row, y) => row.forEach((cell, x) => {
     let ch = cell, color = 'color:#4b5563;', extra = '';
-    if (cell === '#' && p.mapLvl >= 15) { ch = ALL_WALLS[(x * 3 + y * 7 + p.mapLvl) % ALL_WALLS.length]; color = 'color:#6b7280;'; }
     if (p.x === x && p.y === y) { ch = '🤠'; color = 'color:#fde047;'; extra = 'text-shadow:0 0 6px rgba(253,224,71,.8);z-index:10;'; }
-    else if (cell === '#') color = 'color:#374151;';
-    else if (cell === '"') color = 'color:#15803d;';
+    else if (cell === '#') { ch = th.wall; } /* v3.4 M3：牆格改以主題牆 emoji 呈現（v3.3 以前 1–14 圖畫 # 字元、無盡逐格隨機挑 ALL_WALLS）；mapData 仍存 '#' 類型，僅渲染不同 */
+    else if (cell === '"') { ch = ''; extra = 'background-image:radial-gradient(rgba(187,247,208,.6) 1.3px, rgba(187,247,208,0) 1.9px);background-size:7px 7px;background-position:center;'; } /* v3.4 M6：草格去 ASCII——不畫 " 字元，改淡綠點紋背景（CSS 漸層點陣，無素材） */
+    else if (cell === '.') { ch = ''; } /* v3.4 M6：平地去 ASCII——不畫 . 字元，留空只透出主題漸層 */
     else if (cell === '$') { color = 'color:#eab308;'; extra = 'font-weight:700;'; }
     else if (cell === 'T') { color = 'color:#22d3ee;'; extra = 'font-weight:700;'; }
     else if (cell === 'B') { color = 'color:#ef4444;'; extra = 'font-weight:700;'; }
     else if (cell === 'M') { color = 'color:#d1d5db;'; extra = 'font-weight:900;animation:pulse-anim 1.5s infinite;text-shadow:0 0 8px rgba(209,213,219,.9);'; }
     cells += `<div class="map-cell" style="${color}${extra}">${esc(ch)}</div>`;
   }));
+  const ambHtml = (th.amb || []).map(e => `<span>${e}</span>`).join('');
   let h = `<div style="position:relative;width:100%;height:100%;">
-    <div class="map-grid" style="${themeFloorStyle(p.mapLvl)}grid-template-columns:repeat(${MAP_W},minmax(0,1fr));grid-template-rows:repeat(${MAP_H},minmax(0,1fr));">${cells}</div>`;
-  if (S.scene === 'COMBAT' && S.enemy) {
+    <div class="map-frame" data-theme="${themeIdxForLvl(p.mapLvl)}" style="border-color:${th.accent};">
+      ${ambHtml ? `<div class="map-amb map-amb-top" data-amb="top">${ambHtml}</div><div class="map-amb map-amb-bottom" data-amb="bottom">${ambHtml}</div>` : ''}
+      <div class="map-grid" style="${themeFloorStyle(p.mapLvl)}grid-template-columns:repeat(${MAP_W},minmax(0,1fr));grid-template-rows:repeat(${MAP_H},minmax(0,1fr));">${cells}</div>
+    </div>`;
+  if (S.scene === 'COMBAT' && S.enemy && S.bossIntro) {
+    /* v3.1 M4：Boss 登場式——全屏一拍（放大進場＋名牌稱號條＋段位 HP 條），點按跳過；只動呈現，不動戰鬥邏輯 */
+    const en = S.enemy; const bi = S.bossIntro;
+    h += `<div data-act="introSkip" style="position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(69,10,10,.88),rgba(0,0,0,.96));cursor:pointer;">
+      <div style="font-size:.75rem;color:${th.accent};letter-spacing:.35em;font-weight:700;margin-bottom:.25rem;">— BOSS —</div>
+      <div style="font-size:6rem;line-height:1.1;animation:bossin .7s ease-out;filter:drop-shadow(0 0 30px rgba(255,40,40,.9));">${esc(en.e)}</div>
+      <div style="margin-top:.75rem;background:rgba(0,0,0,.75);border:2px solid ${th.accent};border-radius:.5rem;padding:.5rem 1.25rem;text-align:center;box-shadow:0 0 18px ${th.accent}73;">
+        <div style="color:${th.accent};font-weight:900;font-size:1.25rem;">${esc(en.n)}</div>
+        <div style="color:#fbbf24;font-size:.8rem;font-weight:700;margin-top:2px;">👑 ${esc(getMapName(bi.mapLvl))}守護者</div>
+      </div>
+      <div class="bar-wrap" style="width:80%;max-width:300px;height:.875rem;border-radius:9999px;margin-top:.75rem;">
+        <div class="bar-fill" style="background:#dc2626;width:100%;"></div>
+        <span class="boss-seg" style="left:25%;"></span><span class="boss-seg" style="left:50%;"></span><span class="boss-seg" style="left:75%;"></span>
+        <div class="bar-label">${Math.max(0, en.hp)}/${en.mhp}</div>
+      </div>
+      <div style="margin-top:1rem;color:#9ca3af;font-size:.8rem;font-weight:700;animation:pulse-anim 1.2s infinite;">▼ 點按跳過 ▼</div>
+    </div>`;
+  }
+  else if (S.scene === 'COMBAT' && S.enemy) {
     const en = S.enemy;
+    const enFxAnim = S.enHitFx === 'kill' ? 'killfade .8s ease-out forwards' : S.enHitFx ? 'hitflash .35s ease-out, hitshift .3s ease-out' : 'bounce 1s infinite';
     h += `<div style="position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);">
+      ${S.fx.some(f => f.t === 'en') ? `<div class="float-zone">${floatSpans(S.fx.filter(f => f.t === 'en'))}</div>` : '<div class="float-zone"></div>'}
       <div data-act="autoToggle" style="display:flex;flex-direction:column;align-items:center;cursor:pointer;">
-        <div style="font-size:3.75rem;animation:bounce 1s infinite;filter:drop-shadow(0 0 20px rgba(255,0,0,.8));">${esc(en.e)}</div>
+        <div style="font-size:3.75rem;animation:${enFxAnim};filter:drop-shadow(0 0 20px rgba(255,0,0,.8));">${esc(en.e)}</div>
         <div style="font-weight:700;font-size:.875rem;background:rgba(0,0,0,.6);border:1px solid ${S.auto ? '#ca8a04' : '#155e75'};color:${S.auto ? '#facc15' : '#22d3ee'};padding:.25rem .75rem;border-radius:.25rem;animation:pulse-anim 1.5s infinite;margin-top:.5rem;margin-bottom:.75rem;display:flex;align-items:center;gap:.25rem;">
           <span>${S.auto ? '🛑' : '🔄'}</span> ${S.auto ? '終止自動戰鬥' : '點選自動戰鬥'} <span>${S.auto ? '🛑' : '🔄'}</span>
         </div>
       </div>
-      <div style="background:rgba(17,24,39,.9);border:2px solid #991b1b;padding:.5rem .75rem;border-radius:.5rem;width:80%;max-width:280px;box-shadow:0 0 15px rgba(0,0,0,.8);">
+      <div style="background:rgba(17,24,39,.9);border:2px solid ${en.isBoss ? th.accent : '#991b1b'};padding:.5rem .75rem;border-radius:.5rem;width:80%;max-width:280px;box-shadow:0 0 15px rgba(0,0,0,.8);">
         <div style="display:flex;justify-content:space-between;font-weight:700;font-size:.875rem;margin-bottom:.375rem;">
-          <span style="color:#f87171;">${esc(en.n)} ${stIcons(en.st)}</span>
+          <span style="color:${en.isBoss ? th.accent : '#f87171'};">${esc(en.n)} ${stIcons(en.st)}</span>
+          ${isWeakSeen(p, en) ? `<span style="font-size:.75rem;color:#fef08a;background:rgba(113,63,18,.55);border:1px solid #ca8a04;padding:0 .375rem;border-radius:.25rem;display:flex;align-items:center;">弱點：${en.weak === 's' ? '物理' : '魔法'}</span>` : ''}
           <span style="font-size:.75rem;color:#9ca3af;background:#1f2937;padding:0 .375rem;border-radius:.25rem;display:flex;align-items:center;">ATK ${en.atk}</span>
         </div>
         <div class="bar-wrap" style="width:100%;height:.875rem;border-radius:9999px;">
           <div class="bar-fill" style="background:#dc2626;width:${Math.min(100, Math.max(0, en.hp) / en.mhp * 100)}%;"></div>
+          ${en.isBoss ? '<span class="boss-seg" style="left:25%;"></span><span class="boss-seg" style="left:50%;"></span><span class="boss-seg" style="left:75%;"></span>' : ''}
           <div class="bar-label">${Math.max(0, en.hp)}/${en.mhp}</div>
         </div>
       </div>
+    </div>`;
+  }
+  if (S.scene !== 'COMBAT' && S.lastKill) {
+    /* v3.1 M1：擊殺殘影——敵人 emoji 在棋盤中央淡出，浮字（含擊破）疊柱於其上 */
+    h += `<div style="position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
+      ${S.fx.some(f => f.t === 'en') ? `<div class="float-zone">${floatSpans(S.fx.filter(f => f.t === 'en'))}</div>` : ''}
+      <div style="font-size:3.75rem;animation:killfade .9s ease-out forwards;filter:drop-shadow(0 0 20px rgba(255,0,0,.8));">${esc(S.lastKill.e)}</div>
     </div>`;
   }
   return h + `</div>`;
@@ -984,35 +1383,48 @@ function renderTown(){
     let isCur = j.id === (p.job || 'nov'); let ok = true;
     Object.keys(j.req).forEach(r => { if ((p.jLvl?.[r] || 0) < j.req[r]) ok = false; });
     let hasJob = !!p.jLvl?.[j.id];
-    let tier = j.tier || 1; let cl = p.jLvl?.[p.job] || 1; let upgCost = (cl * 100) + (tier === 1 ? 0 : (tier === 2 ? 1000 : 1500));
+    let upgCost = jobUpgCost(p); /* v3.6 D16c：顯示改讀共用 helper（僅目前職業列會顯示升級鈕，值與實際扣款恆等） */
     let right;
-    if (isCur) right = `<button data-act="town" data-a="upg" style="background:#4f46e5;padding:.125rem .5rem;border-radius:.25rem;font-size:.75rem;color:#fff;border:none;">升級(${upgCost}G)</button>`;
+    if (isCur) right = `<span style="display:flex;flex-wrap:wrap;gap:.25rem;row-gap:.25rem;flex-shrink:0;"><button data-act="town" data-a="upg" style="background:#4f46e5;padding:.125rem .5rem;border-radius:.25rem;font-size:.75rem;color:#fff;border:none;">升級(${upgCost}G)</button><button data-act="town" data-a="upg_bulk" data-v="10" style="background:#3730a3;padding:.125rem .5rem;border-radius:.25rem;font-size:.75rem;color:#fff;border:none;">×10</button><button data-act="town" data-a="upg_bulk" data-v="max" style="background:#312e81;padding:.125rem .5rem;border-radius:.25rem;font-size:.75rem;color:#fff;border:none;">買滿</button></span>`;
     else if (ok) right = `<button data-act="town" data-a="job" data-v="${j.id}" style="background:${hasJob ? '#2563eb' : '#3730a3'};padding:.125rem .5rem;border-radius:.25rem;font-size:.75rem;color:#fff;border:none;">${hasJob ? '切換' : '轉職(50G)'}</button>`;
     else right = `<span style="color:#4b5563;font-size:10px;">[條件未滿]</span>`;
-    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:.375rem;border-radius:.25rem;border:1px solid ${isCur ? '#4338ca' : '#1f2937'};background:${isCur ? 'rgba(49,46,129,.4)' : '#000'};">
-      <span data-act="info" data-t="job" data-id="${j.id}" style="text-decoration:underline;cursor:pointer;${isCur ? 'color:#a5b4fc;font-weight:700;' : 'color:#d1d5db;'}">${esc(j.n)} <span style="font-size:11px;margin-left:2px;">Lv.${p.jLvl?.[j.id] || (hasJob ? 1 : 0)}</span></span>${right}</div>`;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:.375rem;border-radius:.25rem;border:1px solid ${isCur ? '#4338ca' : '#1f2937'};background:${isCur ? 'rgba(49,46,129,.4)' : '#000'};min-width:0;flex-wrap:wrap;row-gap:.25rem;">
+      <span data-act="info" data-t="job" data-id="${j.id}" style="text-decoration:underline;cursor:pointer;min-width:0;${isCur ? 'color:#a5b4fc;font-weight:700;' : 'color:#d1d5db;'}">${esc(j.n)} <span style="font-size:11px;margin-left:2px;">Lv.${p.jLvl?.[j.id] || (hasJob ? 1 : 0)}</span></span>${right}</div>`;
   }).join('');
   const row = (label, color, act, val, btnText) => `<div style="display:flex;justify-content:space-between;align-items:center;">
     <span style="color:${color};font-weight:700;">${label}</span>
     <button data-act="town" data-a="${act}" ${val ? `data-v="${val}"` : ''} style="background:#166534;padding:.25rem 1rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">${btnText}</button></div>`;
+  /* v3.5 D10：裝備商清單（當 tier 白裝；商品名不掛 info 彈窗——未購買的裝備不得從彈窗直接裝備） */
+  const shopRows = shopItemsFor(p).map(id => {
+    const it = ITEMS[id];
+    const stat = it.t === 'w' ? `攻擊 +${it.atk}` : it.t === 'a' ? `防禦 +${it.def}` : [it.atk ? `攻擊 +${it.atk}` : '', it.def ? `防禦 +${it.def}` : '', it.hp ? `最大HP +${it.hp}` : ''].filter(Boolean).join('・');
+    return `<div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="color:#93c5fd;font-weight:700;">${esc(it.e)} ${esc(it.n)} <span style="font-size:.75rem;color:#9ca3af;">${stat}</span></span>
+      <button data-act="town" data-a="buy_eq" data-v="${id}" style="background:#166534;padding:.25rem 1rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">購買(${shopPrice(id)}G)</button></div>`;
+  }).join('');
   return `<div class="scrollable" data-scroll="town" style="font-size:.875rem;width:100%;height:100%;padding:.75rem;background:#111827;">
     <div style="display:flex;flex-direction:column;gap:.75rem;">
       <div style="color:#22d3ee;text-align:center;font-weight:700;font-size:1.125rem;">== 邊境城鎮 ==</div>
+      ${S.townSummary ? `<div class="town-summary">${S.townSummary}</div>` : ''}
       <div style="font-size:.75rem;color:#9ca3af;">所有職業清單 (點擊查看詳情)：</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.375rem;font-size:.875rem;">${jobs}</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.375rem;font-size:.875rem;">${jobs}</div>
       <div style="border-top:1px solid #374151;padding-top:.5rem;display:flex;flex-direction:column;gap:.5rem;">
         ${row('[商店] HP水(10G)', '#f472b6', 'buy', 'hp', '購買')}
         ${row('　　　 MP水(15G)', '#60a5fa', 'buy', 'mp', '購買')}
         ${row('　　　 萬能藥(20G)', '#c084fc', 'buy', 'cure', '購買')}
       </div>
+      <div style="border-top:1px solid #374151;padding-top:.5rem;display:flex;flex-direction:column;gap:.5rem;">
+        <div style="font-size:.75rem;color:#9ca3af;">[裝備商] 目前進度第 ${shopTierFor(p)} 階白裝（買入進背包・可重複購買）：</div>
+        ${shopRows || '<div style="color:#4b5563;font-size:.75rem;">本店暫無存貨</div>'}
+      </div>
       <div style="border-top:1px solid #374151;border-bottom:1px solid #374151;padding:.5rem 0;display:flex;flex-direction:column;gap:.5rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span data-act="${p.eq?.w ? 'info' : ''}" data-t="item" data-id="${esc(p.eq?.w || '')}" data-eq="1" style="color:#fb923c;font-weight:700;${p.eq?.w ? 'text-decoration:underline;cursor:pointer;' : ''}">[鐵匠] ${p.eq?.w ? esc(ITEMS[p.eq.w].n) : '武器'}(+${p.eq?.w ? getUpgVal(p.eq.w, p.upg?.[p.eq.w] || 0, true) : 0})</span>
-          <button data-act="town" data-a="upg_eq" data-v="w" style="background:#166534;padding:.25rem 1rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">強化</button>
+          <span style="display:flex;gap:.25rem;"><button data-act="town" data-a="upg_eq" data-v="w" style="background:#166534;padding:.25rem 1rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">強化</button><button data-act="town" data-a="upg_eq_bulk" data-v="w10" style="background:#14532d;padding:.25rem .625rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">×10</button><button data-act="town" data-a="upg_eq_bulk" data-v="wmax" style="background:#052e16;padding:.25rem .625rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">買滿</button></span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span data-act="${p.eq?.a ? 'info' : ''}" data-t="item" data-id="${esc(p.eq?.a || '')}" data-eq="1" style="color:#fb923c;font-weight:700;${p.eq?.a ? 'text-decoration:underline;cursor:pointer;' : ''}">　　　 ${p.eq?.a ? esc(ITEMS[p.eq.a].n) : '防具'}(+${p.eq?.a ? getUpgVal(p.eq.a, p.upg?.[p.eq.a] || 0, false) : 0})</span>
-          <button data-act="town" data-a="upg_eq" data-v="a" style="background:#166534;padding:.25rem 1rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">強化</button>
+          <span style="display:flex;gap:.25rem;"><button data-act="town" data-a="upg_eq" data-v="a" style="background:#166534;padding:.25rem 1rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">強化</button><button data-act="town" data-a="upg_eq_bulk" data-v="a10" style="background:#14532d;padding:.25rem .625rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">×10</button><button data-act="town" data-a="upg_eq_bulk" data-v="amax" style="background:#052e16;padding:.25rem .625rem;border-radius:.25rem;font-size:.875rem;color:#fff;border:none;">買滿</button></span>
         </div>
       </div>
       <div style="padding-bottom:1rem;"><button data-act="sellOpen" style="width:100%;background:#713f12;border:1px solid #ca8a04;color:#fef9c3;padding:.625rem 0;border-radius:.25rem;font-weight:700;font-size:1rem;">🎒 打開背包變賣道具</button></div>
@@ -1024,9 +1436,9 @@ function renderSkillPanel(){
   const counts = getInvCounts(); const keys = sortedInvKeys(counts);
   const eqBtn = (slot, label, color) => {
     const id = p.eq?.[slot];
-    return `<button data-act="${id ? 'info' : ''}" data-t="item" data-id="${esc(id || '')}" data-eq="1" style="background:#1f2937;border:1px solid ${slot === 'c' ? '#6b21a8' : '#4b5563'};padding:.5rem;border-radius:.25rem;text-align:left;">
+    return `<button data-act="${id ? 'info' : ''}" data-t="item" data-id="${esc(id || '')}" data-eq="1" style="background:#1f2937;border:1px solid ${slot === 'c' ? '#6b21a8' : '#4b5563'};padding:.5rem;border-radius:.25rem;text-align:left;min-width:0;">
       <div style="font-size:10px;color:${slot === 'c' ? '#c084fc' : '#6b7280'};margin-bottom:2px;">${label}</div>
-      <div style="color:${slot === 'c' ? '#f9a8d4' : '#fdba74'};font-weight:700;font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${id ? `${esc(ITEMS[id]?.e || '')} ${esc(ITEMS[id]?.n || '')}${slot !== 'c' ? ' +' + (p.upg?.[id] || 0) : ''}` : (slot === 'w' ? '空手' : slot === 'a' ? '布衣' : '無裝備')}</div>
+      <div style="color:${slot === 'c' ? '#f9a8d4' : '#fdba74'};font-weight:700;font-size:.75rem;overflow-wrap:anywhere;line-height:1.35;">${id ? `${esc(ITEMS[id]?.e || '')} ${esc(ITEMS[id]?.n || '')}${slot !== 'c' ? ' +' + (p.upg?.[id] || 0) : ''}` : (slot === 'w' ? '空手' : slot === 'a' ? '布衣' : '無裝備')}</div>
     </button>`;
   };
   const skillChips = (ids, kind) => ids.map(id => {
@@ -1040,7 +1452,7 @@ function renderSkillPanel(){
       <div style="color:#facc15;text-align:center;font-weight:700;font-size:1.125rem;">== 狀態與背包 ==</div>
       <div style="background:#000;padding:.5rem;border-radius:.25rem;border:1px solid #374151;">
         <div style="color:#9ca3af;margin-bottom:.375rem;font-weight:700;border-bottom:1px solid #1f2937;padding-bottom:.25rem;font-size:.75rem;">【目前裝備】</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.375rem;">${eqBtn('w', '武器')}${eqBtn('a', '防具')}${eqBtn('c', '飾品')}</div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.375rem;">${eqBtn('w', '武器')}${eqBtn('a', '防具')}${eqBtn('c', '飾品')}</div>
       </div>
       <div style="background:#000;padding:.5rem;border-radius:.25rem;border:1px solid #374151;">
         <div style="color:#9ca3af;margin-bottom:.375rem;font-weight:700;border-bottom:1px solid #1f2937;padding-bottom:.25rem;font-size:.75rem;">【背包道具與藥水】 (可點擊使用)</div>
@@ -1153,18 +1565,22 @@ function renderSellModal(){
   const p = S.p; const counts = getInvCounts(); const keys = sortedInvKeys(counts);
   const rows = keys.length === 0 ? '<p style="color:#6b7280;text-align:center;margin-top:2.5rem;font-size:.875rem;">背包空空如也</p>' : keys.map(id => {
     const it = ITEMS[id]; if (!it) return ''; const count = counts[id];
-    const isEq = p.eq?.w === id || p.eq?.a === id || p.eq?.c === id; const sellable = count;
-    return `<div style="padding:.75rem;border:1px solid ${isEq && sellable === 0 ? '#1f2937' : '#a16207'};background:${isEq && sellable === 0 ? '#111827' : 'rgba(113,63,18,.2)'};border-radius:.5rem;display:flex;justify-content:space-between;align-items:center;">
+    /* v3.6 D16d（修 VERIFY 疑點 2）：本列代表的是「背包裡的同款庫存」，不是裝備中那件——
+       舊版在同 ID 有裝備時於本列掛「裝備中」標籤、且詳情以裝備語意開啟（彈窗誤顯示裝備中＋卸下鈕），語意錯誤；
+       改為：標籤明示「另有一件裝備中」、詳情一律以背包語意開啟（data-eq 恆空）、賣出只賣背包庫存。
+       （清單只列背包品，count 恆 ≥1，舊版「無法賣」分支永不觸發，一併移除） */
+    const isEq = p.eq?.w === id || p.eq?.a === id || p.eq?.c === id;
+    return `<div style="padding:.75rem;border:1px solid #a16207;background:rgba(113,63,18,.2);border-radius:.5rem;display:flex;justify-content:space-between;align-items:center;">
       <div style="display:flex;align-items:center;gap:.75rem;">
         <span data-act="info" data-t="item" data-id="${id}" style="font-size:1.5rem;cursor:pointer;">${esc(it.e)}</span>
         <div>
-          <div data-act="info" data-t="item" data-id="${id}" data-eq="${isEq ? '1' : ''}" style="font-weight:700;color:#fff;font-size:.875rem;display:flex;align-items:center;gap:.5rem;cursor:pointer;">${esc(it.n)} <span style="font-size:.75rem;color:#9ca3af;">x${count}</span>${isEq ? '<span style="font-size:10px;background:#172554;color:#bfdbfe;padding:0 .25rem;border-radius:.25rem;">裝備中</span>' : ''}</div>
-          <div style="font-size:.75rem;color:#eab308;margin-top:2px;">賣出單價: ${it.sell} 🪙</div>
+          <div data-act="info" data-t="item" data-id="${id}" data-eq="" style="font-weight:700;color:#fff;font-size:.875rem;display:flex;align-items:center;gap:.5rem;cursor:pointer;">${esc(it.n)} <span style="font-size:.75rem;color:#9ca3af;">x${count}</span>${isEq ? '<span style="font-size:10px;background:#172554;color:#bfdbfe;padding:0 .25rem;border-radius:.25rem;">另有一件裝備中</span>' : ''}</div>
+          <div style="font-size:.75rem;color:#eab308;margin-top:2px;">賣出單價: ${it.sell} 🪙${isEq ? '（僅賣背包，裝備中保留）' : ''}</div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:.25rem;">
-        <button data-act="info" data-t="item" data-id="${id}" data-eq="${isEq ? '1' : ''}" style="padding:.25rem .75rem;border:1px solid #155e75;color:#22d3ee;background:rgba(22,78,99,.3);border-radius:.25rem;font-size:.75rem;font-weight:700;">詳情</button>
-        <button data-act="town" data-a="sell" data-v="${id}" ${sellable === 0 ? 'disabled' : ''} style="padding:.25rem .75rem;border-radius:.25rem;font-size:.75rem;font-weight:700;border:none;background:${sellable === 0 ? '#1f2937' : '#ca8a04'};color:${sellable === 0 ? '#4b5563' : '#fff'};">${sellable === 0 ? '無法賣' : '賣出'}</button>
+        <button data-act="info" data-t="item" data-id="${id}" data-eq="" style="padding:.25rem .75rem;border:1px solid #155e75;color:#22d3ee;background:rgba(22,78,99,.3);border-radius:.25rem;font-size:.75rem;font-weight:700;">詳情</button>
+        <button data-act="town" data-a="sell" data-v="${id}" style="padding:.25rem .75rem;border-radius:.25rem;font-size:.75rem;font-weight:700;border:none;background:#ca8a04;color:#fff;">賣出</button>
       </div>
     </div>`;
   }).join('');
@@ -1213,14 +1629,18 @@ document.getElementById('app').addEventListener('click', (ev) => {
   }
   const v = el.getAttribute('data-v');
   switch (act) {
-    case 'start': startG(); break;
+    case 'start':
+      /* v3.2：START 有存檔時第一次按「新遊戲」先轉確認態（自動存檔會覆寫舊檔，防誤觸）；GAMEOVER 的重新開始維持直接執行 */
+      if (S.scene === 'START' && hasSave() && !S.confirmNew) { S.confirmNew = true; render(); break; }
+      startG(); break;
+    case 'continue': continueGame(); break; /* v3.2：取代舊手動讀檔鈕 */
     case 'revive': revive(); break;
     case 'font': S.fontLevel = (S.fontLevel + 1) % 3; render(); break;
-    case 'save': saveLocal(); break;
-    case 'load': loadLocal(); break;
     case 'export': exportCode(); break;
     case 'importOpen': triggerImport(); break;
     case 'pwr': S.pwr = !S.pwr; render(); break;
+    case 'bspd': S.bspd = (S.bspd + 1) % 3; try { localStorage.setItem('rpg_bspd', String(S.bspd)); } catch(e){} render(); break; /* v3.1 M5：戰鬥速度偏好存 localStorage，不進存檔 */
+    case 'introSkip': skipBossIntro(); break; /* v3.1 M4 */
     case 'nameEdit': S.tempN = S.p.name; S.editName = true; render(); break;
     case 'info': openInfo(el.getAttribute('data-t'), el.getAttribute('data-id'), el.getAttribute('data-eq') === '1'); break;
     case 'infoClose': S.infoModal = null; render(); break;
@@ -1232,7 +1652,7 @@ document.getElementById('app').addEventListener('click', (ev) => {
     case 'town': townCmd(el.getAttribute('data-a'), v); break;
     case 'townOpen': if (S.p.x === 1 && S.p.y === 1) { S.menu = 'TOWN'; render(); } else { print('需在 [T] 城鎮上方才能進入。'); render(); } break;
     case 'skillOpen': S.menu = 'SKILL'; render(); break;
-    case 'menuMain': S.menu = 'MAIN'; render(); break;
+    case 'menuMain': S.menu = 'MAIN'; S.townSummary = ''; render(); break;
     case 'sellOpen': S.sellModal = true; render(); break;
     case 'sellClose': S.sellModal = false; render(); break;
     case 'logOpen': S.logModal = true; render(); break;
@@ -1272,10 +1692,12 @@ window.addEventListener('resize', fitViewport);
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 fitViewport();
+/* v3.2：開機先驗存檔——有原始字串卻解析不出（壞檔）時在 START 顯示提示，不白屏、不誤判為有存檔 */
+try { const raw0 = readSaveRaw(); if (raw0 && !parseSaveData(raw0)) S.startMsg = '❌ 存檔可能已毀損，無法讀取。'; } catch(e){}
 render();
 
 /* 測試掛鉤：供 Node 重播驗證讀取內部函式與狀態（不影響遊戲行為） */
-window.RPG = { S, startG, genMap, move, doCombat, townCmd, getEnemyForLevel, getBossForLevel, getMaxHp, getMaxMp, getAtk, getDef, getSk, handleEquip, useFieldItem, saveLocal, loadLocal, exportCode, handleImport, setAuto, evalAutoSkill };
+window.RPG = { S, startG, genMap, move, doCombat, townCmd, getEnemyForLevel, getBossForLevel, getMaxHp, getMaxMp, getAtk, getDef, getSk, handleEquip, useFieldItem, exportCode, handleImport, setAuto, evalAutoSkill, skipBossIntro, continueGame, revive, autosave, persistSave, setCheckpoint, hasSave, parseSaveData, wakeAtCheckpoint, shopTierFor, shopPrice, shopItemsFor, jobUpgCost, novUpgCost, upgInvestFor, skillJobMult, jobLvlMult, isWeakSeen, openInfo, getMedUsed: () => medUsed, MED_PER_BATTLE };
 </script>
 </body>
 </html>
