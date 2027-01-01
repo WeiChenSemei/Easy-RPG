@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>牌塔</title>
+<meta name="claude:search" content="手機直屏的卡牌構築肉鴿小遊戲，玩法類似《殺戮尖塔》。玩家扮演鐵衛，每回合用能量出牌、抽牌，對抗頭上標示意圖的敵人。遊戲共 15 排節點，每排有 1～3 條路線可選，每場戰後可從 3 張牌中選一張加入牌組，路上能在營火回血、刪牌或升級、遇到各種事件，打倒精英會掉落遺物，最後挑戰 Boss；首頁記錄最高抵達節點，設定可調整畫面上方留白，也能匯出匯入存檔碼。目前是開發中的測試版，卡面與敵人以 emoji 呈現。">
+<style>
+*{box-sizing:border-box}
+:root{--app-h:100svh;--top-pad:0px;--h:calc(var(--app-h) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#dfe4ec;--pn:#f3f5f9;--cd:#fbfcfe;--ink:#1d2433;--mut:#5d6881;--ln:#b9c1d1;--hp:#c8463f;--bk:#3f78c4;--en:#b9831a;--ok:#2f8a6e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b2130;--pn:#272f42;--cd:#323c54;--ink:#eef1f7;--mut:#9aa6c0;--ln:#3d4962;--hp:#e0574f;--bk:#6aa0e6;--en:#e3b04b;--ok:#55b896}}
+:root[data-theme="dark"]{--bg:#1b2130;--pn:#272f42;--cd:#323c54;--ink:#eef1f7;--mut:#9aa6c0;--ln:#3d4962;--hp:#e0574f;--bk:#6aa0e6;--en:#e3b04b;--ok:#55b896}
+html{height:100svh;overflow:hidden;background:var(--bg);scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:var(--h);overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.3 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+#app{height:calc(var(--h) - var(--top-pad));margin:var(--top-pad) auto 0;max-width:480px;display:flex;flex-direction:column;gap:6px;padding:6px 8px}
+.top{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);padding:0 4px}
+.field{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;gap:6px}
+.en{position:relative;flex:1;max-width:150px;text-align:center;padding:4px 2px;border-radius:12px;border:2px solid transparent;transition:transform .15s}
+.en.tg,.pl.tg{border-color:var(--en);background:var(--pn)}
+.en.dead{opacity:.15;pointer-events:none}
+.en.acting{transform:scale(1.1)}
+.intent{display:inline-block;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:1px 9px;font-size:18px;font-weight:700;margin-bottom:2px}
+.face{font-size:52px;line-height:1.1}
+.nm{font-size:14px;margin-bottom:3px}
+.field .en:only-child .face{font-size:84px}
+.bar{position:relative;height:18px;background:#4a5266;border-radius:9px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--hp)}
+.bar b{position:relative;display:block;font-size:12px;line-height:18px;color:#fff}
+.blk{color:var(--bk);font-weight:700;font-size:15px}
+.pl{position:relative;display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--pn);border-radius:12px;border:2px solid transparent}
+.pl .face{font-size:40px}.pl .pi{flex:1}
+.info{min-height:50px;background:var(--pn);border-radius:10px;padding:5px 10px;font-size:15px}
+.info small{display:block;color:var(--mut);font-size:13px}
+.hand{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;height:128px;padding-top:12px}
+.card{position:relative;min-width:0;border-radius:8px;background:var(--cd);border:2px solid var(--ln);border-top:6px solid var(--hp);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 1px 2px;text-align:center;transition:transform .12s}
+.card.skl{border-top-color:var(--bk)}.card.pow{border-top-color:var(--ok)}
+.card.sel{transform:translateY(-12px);border-color:var(--en)}
+.card.dis{opacity:.45}
+.hand.tight .cn{font-size:12px}.hand.tight .cs{font-size:11px}.hand.tight .ci{font-size:22px}
+.cost{position:absolute;top:-10px;left:-6px;width:24px;height:24px;border-radius:50%;background:var(--en);color:#1b2130;font-weight:800;font-size:14px;line-height:24px}
+.ci{font-size:28px;line-height:1.2}.cn{font-size:14px;font-weight:700}.cs{font-size:12px;color:var(--mut);line-height:1.2}
+.bot{display:flex;align-items:center;gap:10px}
+.orb{width:58px;height:58px;border-radius:50%;background:var(--en);color:#1b2130;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center}
+.pile{font-size:13px;color:var(--mut);flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.pile span,.dk{display:inline-block;padding:4px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--cd);color:var(--ink)}.dk{padding:3px 10px;font-size:13px}
+.md.vw{display:flex;flex-direction:column;height:calc(var(--app-h)*.8);overflow:hidden;padding:16px}.vw h2{font-size:20px}.vw .chips{margin:0 0 8px;gap:6px}.vw .chip{min-width:0;padding:8px 10px;font-size:15px}
+.vw .vl{flex:1;min-height:0;overflow-y:auto;text-align:left;margin:0 0 10px}.vw .vl p{text-align:center;margin:12px 0}.vw .vl small.hn{display:block;text-align:center;margin:0 0 8px;color:var(--mut)}
+.vw .rw{padding:4px 8px;margin:0 0 5px}.vw .rw .rwt small{display:none}.vw .vl .rw .rwn{font-size:16px}
+.tsel{display:flex;align-items:center;gap:8px}.tsel>span{flex:none;width:52px;height:52px;border-radius:12px;background:var(--pn);border:2px solid var(--ln);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink)}.tsel>span.off{opacity:.3;pointer-events:none}
+.tsel>div{flex:1;text-align:center;font-size:20px;font-weight:800;line-height:1.2}.tsel small{display:block;font-size:13px;font-weight:400;color:var(--mut)}
+.prep{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}.prep>:first-child{margin-top:auto}.prep>:last-child{margin-bottom:auto}
+.of{flex:none;display:flex;align-items:center;gap:10px;background:var(--pn);border:2px solid var(--ln);border-radius:12px;padding:10px}.of.on{border-color:var(--en);background:var(--cd)}.of.no{opacity:.45}
+.of .oi{font-size:30px}.of>div{flex:1;text-align:left}.of b{display:block}.of small{display:block;font-size:13px;color:var(--mut);line-height:1.35}.of .op{font-weight:800;white-space:nowrap}
+button{font:inherit;border:0;cursor:pointer}
+.end{flex:1.6;height:52px;border-radius:12px;background:var(--hp);color:#fff;font-size:19px;font-weight:700}
+.end:disabled{opacity:.4}
+.pop{position:absolute;left:50%;top:35%;font-size:26px;font-weight:800;pointer-events:none;animation:up .7s ease-out forwards;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.pop.dmg{color:var(--hp)}.pop.blk{color:var(--bk)}.pop.psn{color:var(--ok)}.pop.st{color:var(--en)}
+.sts{min-height:20px;line-height:1.1}.stb{display:inline-block;font-size:12px;background:var(--cd);border:1px solid var(--ln);border-radius:8px;padding:0 5px;margin:1px}
+@keyframes up{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-44px)}}
+.ov{position:fixed;left:0;right:0;top:0;height:var(--app-h);background:rgba(10,14,24,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.md{width:100%;max-width:320px;max-height:calc(var(--app-h)*.8);overflow:auto;background:var(--pn);border-radius:16px;padding:22px;text-align:center}
+.md h2{margin:0 0 8px;font-size:24px}.md p{margin:0 0 16px;color:var(--mut)}
+.md button{width:100%;height:50px;border-radius:12px;background:var(--en);color:#1b2130;font-size:18px;font-weight:700}
+.md button.sec{margin-top:8px;background:transparent;color:var(--mut);border:1px solid var(--ln)}
+.md button:disabled{opacity:.4}
+.mapw{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.mt{text-align:center;font-size:20px;font-weight:700}
+.map{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:0 4px}
+.nd{aspect-ratio:1;border-radius:12px;background:var(--pn);border:2px solid var(--ln);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px;line-height:1.1}
+.nd small{font-size:12px;color:var(--mut)}
+.nd{position:relative}
+.nd.bs{border-color:var(--hp)}.nd.done{border-color:var(--ok)}.nd.cur{border-color:var(--en);background:var(--cd);box-shadow:0 0 0 3px var(--en)}
+.nd em{position:absolute;top:2px;right:4px;font-style:normal;font-size:11px;font-weight:800;color:var(--ok)}
+.nd .ft{display:flex;align-items:center;gap:3px}.nd .ft u{text-decoration:none;font-size:11px;line-height:1;opacity:.7}
+.nd .mini{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 2px;max-width:100%;font-size:16px;line-height:1.1}
+.nd .mini i{font-style:normal;border-radius:6px;padding:0 2px}.nd .mini i.on{background:var(--en)}.nd .mini i.off{opacity:.35}
+.routes{display:flex;flex-direction:column;gap:8px}
+.rt{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--pn);border:2px solid var(--ln);border-radius:12px;min-height:56px}
+.rt span{font-size:30px}
+.rt b{font-size:18px}
+.rt small{margin-left:auto;font-size:12px;color:var(--mut);max-width:48%;text-align:right}
+.rt.sel{border-color:var(--en);background:var(--cd);box-shadow:0 0 0 3px var(--en)}
+.rw{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:var(--cd);border:2px solid var(--ln);border-left:7px solid var(--hp);text-align:left;color:var(--ink)}
+.rw.skl{border-left-color:var(--bk)}.rw.pow{border-left-color:var(--ok)}
+.rw.sel{border-color:var(--en);box-shadow:0 0 0 2px var(--en)}
+.rw .cst{flex:none;width:26px;height:26px;border-radius:50%;background:var(--en);color:#1b2130;font-weight:800;font-size:15px;line-height:26px;text-align:center}
+.rw .rwi{flex:none;font-size:30px}
+.rw .rwt{min-width:0}.rw .rwt small{display:block;color:var(--mut);font-size:12px}.rw .rwt div{font-size:14px}
+.rl{display:flex;flex-wrap:wrap;gap:10px;padding:0 4px;font-size:24px;line-height:1.1}
+.rlc{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 10px;border-radius:10px;background:var(--cd);border:2px solid var(--en);text-align:left;color:var(--ink)}
+.rlc .rwi{flex:none;font-size:30px}.rlc small{display:block;color:var(--mut);font-size:13px}
+.rw .rwn{margin-left:auto;flex:none;font-size:16px;font-weight:700;color:var(--mut)}
+.ut{font-style:normal;font-size:12px;font-weight:800;color:var(--ok)}
+.big{text-align:center;font-size:84px;line-height:1.1}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{height:60px;border-radius:12px;background:var(--pn);border:2px solid var(--ln);color:var(--ink);font-size:17px;font-weight:700}
+.opt small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.opt:disabled{opacity:.4}
+.bot .opt{height:52px;flex:1}
+.plist{flex:1;min-height:0;overflow-y:auto;padding:2px}
+.evt{text-align:center;color:var(--mut);font-size:15px;padding:0 12px}
+.top{position:relative;padding-right:44px}
+.gear{position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;padding:6px 8px}
+.home{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+.ttl{font-size:46px;font-weight:800;line-height:1.1}
+.sub{color:var(--mut);font-size:15px}
+.rec{align-self:center;min-width:220px;background:var(--pn);border-radius:12px;padding:10px 14px;font-size:17px;font-weight:700}
+.rec small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.opt.pri{background:var(--en);border-color:var(--en);color:#1b2130}
+.rkl{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px 0}
+.rk{display:flex;align-items:center;gap:10px;background:var(--pn);border:2px solid var(--ln);border-radius:12px;padding:8px 12px}
+.rk b{width:28px;text-align:center;font-size:18px}
+.rk .rs{font-size:24px;font-weight:800;min-width:64px}
+.rk .rd{flex:1;font-size:15px;font-weight:700}
+.rk .rd small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.rk.top{border-color:var(--en)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 16px}
+.chip{min-width:52px;padding:10px 12px;border-radius:10px;background:var(--cd);border:2px solid var(--ln);color:var(--ink);font-weight:700}
+.chip.on{border-color:var(--en);background:var(--en);color:#1b2130}
+.md h3{margin:0 0 6px;font-size:16px}
+.md textarea{display:block;width:100%;box-sizing:border-box;height:84px;margin:0 0 6px;padding:8px;border-radius:10px;border:2px solid var(--ln);background:var(--cd);color:var(--ink);font:16px/1.3 monospace;word-break:break-all;resize:none;-webkit-user-select:text;user-select:text}
+.note{min-height:20px;margin:0 0 8px;font-size:14px;color:var(--mut)}.note.ok{color:var(--ok)}.note.err{color:var(--hp)}
+.brow{display:flex;gap:8px;margin:0 0 12px}.md .brow button{flex:1;width:auto;height:44px;font-size:16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<script>
+const CFG={hp:70,energy:3,hand:5,enemyDelay:650,useAlt:false,vulnUp:0.5,weakCut:0.25,handMax:7,
+ pads:[0,40,80,110,140],nodes:15,eliteMin:3,lastRest:true,nodeW:{fight:50,elite:14,event:18,rest:20},route:{pNC:0.45,maxNoNC:2,pE:0.25,p3:0.35},eliteRelic:0.5,score:{fight:20,elite:100,event:0,rest:0,boss:50,hp:1},tierScore:0.25,supplyFloor:200,priceK:9,offers:3,maxBuy:2,forgeP:0.5,topN:10,
+ startDeck:['strike','strike','strike','strike','strike','defend','defend','defend','defend','bash'],
+ rewardN:3,rewardW:{normal:{'普通':60,'罕見':32,'稀有':8},elite:{'普通':35,'罕見':45,'稀有':20}},
+ restHeal:0.3,upHeal:0.15,minDeck:5};
+const CLASSES={warden:{name:'鐵衛'}};
+const TIERS=[null,{desc:'標準難度'},{desc:'新怪食屍鬼＋新 Boss 骸骨王'},{desc:'新怪巨蠍＋新 Boss 深海巨妖'},{desc:'新怪怨靈＋新 Boss 熔岩巨像'},{desc:'新怪沼鱷＋新 Boss 雷霆獅鷲'},{desc:'怪物習得特殊招式＋狂暴守塔龍'},{desc:'更多特殊招式＋狂暴骸骨王'},{desc:'更多特殊招式＋嗜血深海巨妖'},{desc:'更多特殊招式＋嗜血熔岩巨像'},{desc:'更多特殊招式＋狂暴雷霆獅鷲'}];for(let n=11;n<=99;n++)TIERS.push({desc:`全怪混搭＋隨機強化 Boss　敵人 HP +${2*(n-10)}%`,hp:(100+2*(n-10))/100});const MAXT=TIERS.length-1,BOSS_MIX=['dragon2','king2','kraken2','colossus2','griffin2']; // 階級：desc 說明、hp 敵人 HP 倍率（目前未使用）；新敵人／Boss 在 ENEMIES 以 from:N 標示從第 N 階起出現（Boss 取 from 最大者）、w 為一般敵人的出場權重（預設 1）
+const PLAYER={name:'鐵衛',icon:'🤺',alt:'衛'};
+const C=(name,icon,alt,type,rar,cost,target,fx)=>({name,icon,alt,type,rar,cost,target,fx});
+const CARDS={
+ strike:{name:'打擊',rar:'普通',basic:1,icon:'🗡️',alt:'劍',type:'攻擊',cost:1,target:'single',fx:[['dmg',6]]},
+ defend:{name:'防禦',rar:'普通',basic:1,icon:'🛡️',alt:'盾',type:'技能',cost:1,target:'self',fx:[['block',5]]},
+ bash:{name:'重擊',rar:'普通',icon:'🔨',alt:'錘',type:'攻擊',cost:2,target:'single',fx:[['dmg',14],['vuln',1]]},
+ cleave:{name:'橫掃',rar:'普通',icon:'🌀',alt:'旋',type:'攻擊',cost:1,target:'all',fx:[['dmg',6]]},
+ ironwave:{name:'鐵浪',rar:'普通',icon:'🌊',alt:'浪',type:'攻擊',cost:1,target:'single',fx:[['dmg',5],['block',5]]},
+ pummel:{name:'痛擊',rar:'普通',icon:'👊',alt:'拳',type:'攻擊',cost:2,target:'single',fx:[['dmg',12],['vuln',2]]},
+ intimidate:{name:'威嚇',rar:'普通',icon:'😠',alt:'嚇',type:'技能',cost:1,target:'all',fx:[['weak',2]]},
+ inflame:{name:'鼓舞',rar:'罕見',icon:'💪',alt:'力',type:'能力',cost:1,target:'self',fx:[['str',2]]},
+ venom:{name:'毒刃',rar:'普通',icon:'🐍',alt:'毒',type:'攻擊',cost:1,target:'single',fx:[['dmg',3],['poison',4]]},
+ quick:C('快斬','💨','快','攻擊','普通',0,'single',[['dmg',3]]),
+ twin:C('連斬','🔪','連','攻擊','普通',1,'single',[['dmg',4,2]]),
+ fort:C('壘盾','🏰','壘','技能','普通',2,'self',[['block',12]]),
+ prep:C('備戰','📜','備','技能','普通',0,'self',[['draw',2]]),
+ mist:C('毒霧','🌫️','霧','技能','普通',1,'all',[['poison',4]]),
+ sunder:C('破甲','🪓','斧','攻擊','普通',1,'single',[['dmg',4],['vuln',2]]),
+ hilt:C('柄擊','🔱','柄','攻擊','普通',1,'single',[['dmg',7],['draw',1]]),
+ quake:C('震地','🌋','震','攻擊','普通',2,'all',[['dmg',11]]),
+ warcry:C('戰吼','📣','吼','技能','普通',0,'self',[['block',3]]),
+ hamstring:C('斷筋','🦵','筋','攻擊','普通',1,'single',[['dmg',5],['weak',1]]),
+ bloodlet:C('血刃','🩸','血','攻擊','罕見',0,'single',[['dmg',9],['lose',3]]),
+ surge:C('蓄能','🔋','蓄','技能','罕見',0,'self',[['energy',1]]),
+ rampage:C('怒濤','🔥','濤','攻擊','罕見',2,'single',[['dmg',14],['block',6]]),
+ shockwave:C('衝擊波','💥','波','技能','罕見',2,'all',[['weak',2],['vuln',2]]),
+ fang:C('蛇牙','🦷','牙','攻擊','罕見',1,'single',[['dmg',5],['poison',5]]),
+ plague:C('瘟疫','🦠','疫','技能','罕見',1,'all',[['poison',5]]),
+ guard:C('鐵壁','🧱','壁','技能','罕見',1,'self',[['block',6],['draw',1]]),
+ whirl:C('旋風','🌪️','旋','攻擊','罕見',1,'all',[['dmg',3,2]]),
+ rest:C('調息','🍵','息','技能','罕見',1,'self',[['heal',4]]),
+ fury:C('狂怒','🐂','怒','能力','稀有',1,'self',[['str',3]]),
+ exec:C('終結','⚒️','終','攻擊','稀有',3,'single',[['dmg',26],['vuln',2]]),
+ bastion:C('不屈','🏯','屈','技能','稀有',2,'self',[['block',18],['draw',2]]),
+ cataclysm:C('天崩','☄️','崩','攻擊','稀有',3,'all',[['dmg',18],['weak',1]])
+};
+const UP={strike:[['dmg',8]],defend:[['block',7]],bash:[['dmg',16],['vuln',2]],cleave:[['dmg',8]],ironwave:[['dmg',6],['block',6]],pummel:[['dmg',14],['vuln',3]],intimidate:[['weak',3]],inflame:[['str',3]],venom:[['dmg',4],['poison',5]],quick:[['dmg',5]],twin:[['dmg',5,2]],fort:[['block',16]],prep:[['draw',2],['block',2]],mist:[['poison',5]],sunder:[['dmg',6],['vuln',3]],hilt:[['dmg',9],['draw',1]],quake:[['dmg',13]],warcry:[['block',5]],hamstring:[['dmg',6],['weak',2]],bloodlet:[['dmg',12],['lose',3]],surge:[['energy',2]],rampage:[['dmg',16],['block',8]],shockwave:[['weak',3],['vuln',3]],fang:[['dmg',7],['poison',7]],plague:[['poison',6]],guard:[['block',8],['draw',1]],whirl:[['dmg',4,2]],rest:[['heal',5]],fury:[['str',4]],exec:[['dmg',34],['vuln',2]],bastion:[['block',24],['draw',2]],cataclysm:[['dmg',22],['weak',1]]}; // 升級後效果；升級版 id＝原 id+'+'
+for(const id in UP)CARDS[id+'+']={...CARDS[id],name:CARDS[id].name+'+',fx:UP[id],upOf:id};
+const E=(name,icon,alt,tier,hp,pat)=>({name,icon,alt,tier,hp,pat});
+const ENEMIES={
+ slime:{name:'史萊姆',tier:'normal',icon:'🟢',alt:'史',hp:24,pat:[['atk',6],['dbf','weak',1],['def',6]]},
+ goblin:{name:'哥布林',tier:'normal',icon:'👺',alt:'哥',hp:20,pat:[['atk',5],['buf','str',2],['atk',7]]},
+ skeleton:{name:'骷髏兵',tier:'normal',icon:'💀',alt:'骷',hp:31,pat:[['def',8],['atk',7],['dbf','vuln',2]]},
+ bat:E('蝙蝠','🦇','蝠','normal',15,[['atk',3,2],['atk',3,2],['dbf','weak',1]]),
+ rat:E('毒鼠','🐀','鼠','normal',18,[['atk',4],['dbf','poison',3],['atk',6]]),
+ wolf:E('野狼','🐺','狼','normal',26,[['atk',9],['atk',4,2]]),
+ mushroom:E('毒菇','🍄','菇','normal',29,[['dbf','poison',4],['def',8],['atk',6]]),
+ golem:E('石像','🗿','像','normal',40,[['def',10],['atk',12]]),
+ cultist:E('邪教徒','🧙','徒','normal',22,[['buf','str',2],['atk',5],['dbf','vuln',2]]),
+ spider:E('蜘蛛','🕷️','蛛','normal',22,[['atk',5],['dbf','weak',2],['atk',5,2]]),
+ ogre:E('食人魔','👹','魔','elite',98,[['atk',14],['dbf','vuln',2],['buf','str',2],['atk',8,2]]),
+ knight:E('黑騎士','🥷','騎','elite',88,[['def',14],['atk',12],['dbf','weak',2],['atk',6,3]]),
+ dragon:E('守塔龍','🐲','龍','boss',115,[['dbf','weak',2],['atk',16],['buf','str',2],['atk',7,3],['def',20],['atk',22]]),
+ ghoul:{name:'食屍鬼',tier:'normal',icon:'🧟',alt:'屍',hp:44,from:2,w:3,pat:[['atk',7],['buf','str',3],['atk',7],['dbf','weak',1]]},
+ king:{name:'骸骨王',tier:'boss',icon:'🦴',alt:'骸',hp:125,from:2,pat:[['def',14],['dbf','poison',4],['atk',13],['buf','str',2],['atk',6,3],['dbf','vuln',2],['atk',21]]},
+ scorpion:{name:'巨蠍',tier:'normal',icon:'🦂',alt:'蠍',hp:34,from:3,w:3,pat:[['dbf','poison',2],['atk',7],['def',8],['atk',4,2]]},
+ kraken:{name:'深海巨妖',tier:'boss',icon:'🐙',alt:'妖',hp:135,from:3,pat:[['dbf','weak',2],['atk',5,4],['def',18],['atk',18],['buf','str',2],['dbf','vuln',2],['atk',9,2]]},
+ wraith:{name:'怨靈',tier:'normal',icon:'👻',alt:'靈',hp:32,from:4,w:3,pat:[['dbf','vuln',2],['atk',7],['def',7],['atk',3,2]]},
+ colossus:{name:'熔岩巨像',tier:'boss',icon:'🌋',alt:'熔',hp:160,from:4,pat:[['def',16],['atk',7,2],['buf','str',2],['atk',15],['dbf','vuln',2],['atk',22],['dbf','poison',3]]},
+ croc:{name:'沼鱷',tier:'normal',icon:'🐊',alt:'鱷',hp:30,from:5,w:3,pat:[['def',6],['def',6],['atk',12]]},
+ griffin:{name:'雷霆獅鷲',tier:'boss',icon:'🦅',alt:'鷲',hp:160,from:5,pat:[['buf','str',2],['atk',3,4],['def',18],['dbf','weak',2],['atk',18],['dbf','vuln',2],['atk',7,3]]},
+ dragon2:{name:'狂暴守塔龍',tier:'boss',icon:'🐲',alt:'龍',hp:115,from:6,pat:[['dbf','weak',2],['atk',16],['buf','str',2],['atk',7,3],['def',20],['atk',22]]},
+  king2:{name:'狂暴骸骨王',tier:'boss',icon:'🦴',alt:'骸',hp:120,from:7,pat:[['def',14],['dbf','poison',4],['atk',13],['buf','str',2],['atk',6,3],['dbf','vuln',2],['atk',21]]},
+  kraken2:{name:'嗜血深海巨妖',tier:'boss',icon:'🐙',alt:'妖',hp:140,from:8,pat:[['dbf','weak',2],['atk',5,4],['def',18],['drn',18],['buf','str',2],['dbf','vuln',2],['atk',9,2]]},
+  colossus2:{name:'嗜血熔岩巨像',tier:'boss',icon:'🌋',alt:'熔',hp:145,from:9,pat:[['def',16],['atk',7,2],['buf','str',2],['atk',15],['dbf','vuln',2],['drn',22],['dbf','poison',3]]},
+  griffin2:{name:'狂暴雷霆獅鷲',tier:'boss',icon:'🦅',alt:'鷲',hp:142,from:10,pat:[['buf','str',2],['atk',3,4],['def',18],['dbf','weak',2],['atk',18],['dbf','vuln',2],['atk',7,3]]}
+};
+// 特殊招式：from 階起生效（pat 取代招式循環、st 開場自帶狀態）
+ENEMIES.bat.sp={from:6,pat:[['drn',6],['drn',6],['dbf','weak',1]]};
+ENEMIES.golem.sp={from:6,st:{thorn:1}};
+ENEMIES.wolf.sp={from:6,st:{rage:3}};
+ENEMIES.dragon2.sp={from:6,st:{rage:3}};
+ENEMIES.skeleton.sp={from:7,st:{rage:3}};
+ENEMIES.ghoul.sp={from:7,pat:[['drn',7],['buf','str',3],['atk',7],['dbf','weak',1]]};
+ENEMIES.king2.sp={from:7,st:{rage:3}};
+ENEMIES.spider.sp={from:8,pat:[['drn',5],['dbf','weak',2],['atk',5,2]]};
+ENEMIES.mushroom.sp={from:8,st:{thorn:1}};
+ENEMIES.cultist.sp={from:9,st:{rage:3}};
+ENEMIES.scorpion.sp={from:9,pat:[['dbf','poison',2],['drn',7],['def',8],['atk',4,2]]};
+ENEMIES.croc.sp={from:10,st:{rage:3}};
+ENEMIES.wraith.sp={from:10,pat:[['dbf','vuln',2],['drn',7],['def',7],['atk',3,2]]};
+ENEMIES.griffin2.sp={from:10,st:{rage:2}};
+const NODES={
+ fight:{name:'戰鬥',icon:'⚔️',alt:'戰',fight:'normal'},
+ elite:{name:'精英戰',icon:'👿',alt:'英',fight:'elite'},
+ boss:{name:'Boss 戰',icon:'👑',alt:'王',fight:'boss'},
+ event:{name:'事件',icon:'❓',alt:'事',scr:'event',enter:()=>{S.ev=pickEvent()}},
+ rest:{name:'休息點',icon:'🏕️',alt:'休',scr:'rest'}
+};
+const DONE={icon:'✔️',alt:'✓'},UNK={icon:'❔',alt:'？'};
+const RT={fight:`勝利後選 1 張牌，+${CFG.score.fight} 分`,elite:`較強的敵人，勝利後選牌，有機會掉遺物，+${CFG.score.elite} 分`,event:'隨機事件，不得分',rest:'回血、刪牌或升級，不得分'};
+const UI={gear:{icon:'⚙️',alt:'設'},tower:{icon:'🏰',alt:'塔'},heal:{icon:'🍵',alt:'息'},purge:{icon:'🗑️',alt:'刪'}};
+const RELICS={
+ apple:{name:'命之果',icon:'🍎',alt:'果',desc:'獲得時，最大生命 +10 並回復 10 HP',when:'get',fx:[['maxhp',10]]},
+ ration:{name:'行軍乾糧',icon:'🍖',alt:'糧',desc:'每場戰鬥勝利後回復 3 HP',when:'win',fx:[['heal',3]]},
+ ring:{name:'力量戒指',icon:'💍',alt:'戒',desc:'每場戰鬥開始時獲得 1 力量',when:'bt',fx:[['str',1]]},
+ anchor:{name:'船錨',icon:'⚓',alt:'錨',desc:'每場戰鬥開始時獲得 6 格擋',when:'bt',fx:[['block',6]]},
+ lantern:{name:'燈籠',icon:'🏮',alt:'燈',desc:'每場戰鬥第 1 回合多 1 能量',when:'bt',fx:[['energy',1]]},
+ charm:{name:'鐵護符',icon:'🧿',alt:'符',desc:'回合結束時若沒有格擋，獲得 5 格擋',when:'te',fx:[['blockIfNone',5]]},
+ sprout:{name:'新芽',icon:'🌱',alt:'芽',desc:'每場戰鬥勝利後，最大生命 +1',when:'win',fx:[['maxhp',1]]},
+ scroll:{name:'古老卷軸',icon:'📜',alt:'卷',desc:'每場戰鬥第 1 回合多抽 1 張牌',when:'bt',fx:[['draw',1]]},
+ mask:{name:'嗜血面具',icon:'🩸',alt:'面',desc:'每場戰鬥開始時失去 3 HP（最少剩 1）並獲得 2 力量',when:'bt',fx:[['bleed',3],['str',2]]},
+ tooth:{name:'毒牙',icon:'☠️',alt:'牙',desc:'每場戰鬥開始時，對所有敵人施加 2 中毒',when:'bt',tg:'all',fx:[['poison',2]]},
+ web:{name:'蛛網',icon:'🕸️',alt:'網',desc:'每場戰鬥開始時，對所有敵人施加 1 虛弱',when:'bt',tg:'all',fx:[['weak',1]]},
+ tome:{name:'禁書',icon:'📖',alt:'書',desc:'獲得時，牌組加入 1 張隨機稀有牌',when:'get',fx:[['gain','稀有']]},
+ spear:{name:'破甲錐',icon:'🔱',alt:'錐',desc:'每場戰鬥開始時，對所有敵人施加 1 易傷',when:'bt',tg:'all',fx:[['vuln',1]]},
+ lore:{name:'古籍',icon:'📕',alt:'籍',desc:'獲得時，牌組加入 2 張隨機罕見牌',when:'get',fx:[['gain','罕見'],['gain','罕見']]},
+ flame:{name:'烈焰之心',icon:'🔥',alt:'焰',desc:'每場戰鬥開始時失去 4 HP（最少剩 1），第 1 回合多 1 能量並獲得 1 力量',when:'bt',fx:[['bleed',4],['energy',1],['str',1]]},
+ beads:{name:'念珠',icon:'📿',alt:'珠',desc:'每場戰鬥第 1 回合多抽 1 張牌並獲得 3 格擋',when:'bt',fx:[['draw',1],['block',3]]}
+};
+const FORGE={name:'鍛造圖譜',icon:'📐',alt:'圖',desc:`本局戰後 3 選 1 的每張牌，各有 ${Math.round(CFG.forgeP*100)}% 機率是升級版`}; // 出發補給限定商品（不是遺物），S.forge 標記本局持有
+const EVENTS={
+ shrine:{name:'古老神龕',icon:'⛩️',alt:'龕',txt:'荒野中立著一座古老的神龕，香爐裡還有餘溫。',opts:[
+  {t:'祈禱',fx:[['hp',20]]},
+  {t:'獻血',fx:[['hp',-6],['card','罕見']]},
+  {t:'離開',fx:[]}]},
+ gambler:{name:'賭徒',icon:'🎲',alt:'賭',txt:'路邊的賭徒晃著骰子：「敢不敢押上一點血？贏了有好東西。」',opts:[
+  {t:'下注',fx:[['hp',-5],['gamble',0.6,[['card','稀有']]]]},
+  {t:'離開',fx:[]}]},
+ camp:{name:'廢棄營地',icon:'🏚️',alt:'營',txt:'一座被遺棄的營地，帳篷裡似乎還留著東西，但看起來不太安全。',opts:[
+  {t:'搜刮',fx:[['hp',-8],['relic']]},
+  {t:'休息',fx:[['hp',12]]}]},
+ spring:{name:'奇異泉水',icon:'⛲',alt:'泉',txt:'泉水泛著淡淡的光，喝下去應該會有些變化。',opts:[
+  {t:'飲用',fx:[['hp',-6],['maxhp',8]]},
+  {t:'離開',fx:[]}]},
+ smith:{name:'流浪鐵匠',icon:'⚒️',alt:'匠',txt:'鐵匠願意幫你把多餘的舊裝備熔掉，但要收一點血當酬勞。',opts:[
+  {t:'熔掉打擊',fx:[['hp',-2],['remove','strike']]},
+  {t:'熔掉防禦',fx:[['hp',-2],['remove','defend']]},
+  {t:'離開',fx:[]}]},
+ traveler:{name:'迷路的旅人',icon:'🧳',alt:'旅',txt:'旅人想與你結伴同行一段，並願意分享他的經驗。',opts:[
+  {t:'同行',fx:[['hp',8],['card','普通']]},
+  {t:'離開',fx:[]}]},
+ altar:{name:'石像祭壇',icon:'🗿',alt:'壇',txt:'祭壇上刻著古老的銘文：獻上用不到的舊物，換取守護的力量。',opts:[
+  {t:'獻上打擊',fx:[['remove','strike'],['maxhp',4]]},
+  {t:'獻上防禦',fx:[['remove','defend'],['maxhp',4]]},
+  {t:'離開',fx:[]}]},
+ well:{name:'許願井',icon:'🪙',alt:'井',txt:'一口深不見底的古井，井底隱約閃著光。傳說投入鮮血，願望就會成真。',opts:[
+  {t:'投入鮮血',fx:[['hp',-3],['gamble',0.6,[['relic']]]]},
+  {t:'離開',fx:[]}]},
+ mage:{name:'流浪法師',icon:'🔮',alt:'法',txt:'法師拄著法杖，願意傳授你一些法術，或是幫你換掉用不上的舊招。',opts:[
+  {t:'請教法術',fx:[['hp',-8],['card','稀有']]},
+  {t:'換掉打擊',fx:[['remove','strike'],['card','普通']]},
+  {t:'離開',fx:[]}]},
+ devil:{name:'惡魔契約',icon:'😈',alt:'魔',txt:'暗影中傳來低語：「拿你的一部分生命，來換一件寶物吧。」',opts:[
+  {t:'簽下契約',fx:[['maxhp',-6],['relic']]},
+  {t:'離開',fx:[]}]}
+};
+const EVFX={
+ hp:v=>{const h=v>0?Math.min(v,S.p.max-S.p.hp):-Math.min(-v,S.p.hp-1);S.p.hp+=h;return h>=0?`回復 ${h} HP`:`失去 ${-h} HP`},
+ maxhp:v=>{S.p.max+=v;S.p.hp=v>0?S.p.hp+v:Math.min(S.p.hp,S.p.max);return v>0?`最大生命 +${v}`:`最大生命 -${-v}`},
+ card:r=>{const p=Object.keys(CARDS).filter(id=>!CARDS[id].basic&&!CARDS[id].upOf&&CARDS[id].rar===r),id=p[rnd(p.length)];S.deck.push(id);return `獲得「${CARDS[id].name}」`},
+ relic:()=>{const id=gainRelic();return id?`獲得遺物「${RELICS[id].name}」${S.gotCards&&S.gotCards.length?`，並獲得「${S.gotCards.map(i=>CARDS[i].name).join('、')}」`:''}`:'沒有遺物可拿了'},
+ remove:id=>{S.deck.splice(S.deck.indexOf(id),1);return `移除「${CARDS[id].name}」`},
+ gamble:(p,fx)=>rnd(100)<p*100?`賭贏了：${runFx(fx)}`:'賭輸了，什麼也沒得到'
+};
+const EVTXT={
+ hp:v=>v>0?`回復 ${v} HP`:`失去 ${-v} HP`,
+ maxhp:v=>v>0?`最大生命 +${v}`:`最大生命 -${-v}`,
+ card:r=>`獲得 1 張隨機${r}牌`,
+ relic:()=>'獲得 1 個遺物',
+ remove:id=>`永久移除 1 張${CARDS[id].name}`,
+ gamble:(p,fx)=>`${Math.round(p*100)}% 機率${fx.map(([k,...a])=>EVTXT[k](...a)).join('，')}`
+};
+const EVNEED={hp:v=>v>=0||S.p.hp>-v,maxhp:v=>v>=0||S.p.max+v>=40,relic:()=>Object.keys(RELICS).length>S.relics.length,remove:id=>S.deck.includes(id)&&S.deck.length>CFG.minDeck};
+const runFx=fx=>fx.map(([k,...a])=>EVFX[k](...a)).join('，');
+const evOk=o=>o.fx.every(([k,...a])=>!EVNEED[k]||EVNEED[k](...a));
+const evDesc=o=>(o.fx.length?o.fx.map(([k,...a])=>EVTXT[k](...a)).join('，'):'什麼也不做')+(evOk(o)?'':'（條件不足）');
+const byTier=t=>Object.keys(ENEMIES).filter(k=>ENEMIES[k].tier===t);
+const eHp=id=>Math.round(ENEMIES[id].hp*((TIERS[S.tier]||{}).hp||1));
+function makeFight(kind){
+ if(kind==='boss'&&S.tier>10)return [S.boss];
+ let p=byTier(kind).filter(k=>(ENEMIES[k].from||1)<=S.tier);
+ if(kind==='boss'){const m=Math.max(...p.map(k=>ENEMIES[k].from||1));p=p.filter(k=>(ENEMIES[k].from||1)===m)}
+ if(kind!=='normal')return [p[rnd(p.length)]];
+ const n=2+rnd(2),a=[];
+ const q=p.slice();while(a.length<n){const wt=k=>ENEMIES[k].w||1;let r=rnd(q.reduce((s,k)=>s+wt(k),0));a.push(q.splice(q.findIndex(k=>(r-=wt(k))<0),1)[0])}
+ return a;
+}
+const TYPE_CLS={'攻擊':'atk','技能':'skl','能力':'pow'};
+const EFFECTS={
+ dmg:(c,v,n=1)=>{for(let k=0;k<n;k++)c.targets.forEach(t=>{if(t.hp>0){hit(t,calcDmg(v,c.src,t));const n=Math.min(t.st.thorn||0,c.src.hp-1);if(n>0){c.src.hp-=n;pop(c.src,`-${n}`,'dmg')}}})},
+ draw:(c,v)=>drawCards(v),
+ energy:(c,v)=>{S.energy+=v;pop(c.src,`⚡+${v}`,'st')},
+ lose:(c,v)=>{c.src.hp=Math.max(0,c.src.hp-v);pop(c.src,`-${v}`,'dmg')},
+ heal:(c,v)=>{const h=Math.min(v,c.src.max-c.src.hp);c.src.hp+=h;pop(c.src,`+${h}`,'psn')},
+ block:(c,v)=>addBlock(c.src,v),
+ vuln:(c,v)=>c.targets.forEach(t=>addSt(t,'vuln',v)),
+ weak:(c,v)=>c.targets.forEach(t=>addSt(t,'weak',v)),
+ poison:(c,v)=>c.targets.forEach(t=>addSt(t,'poison',v)),
+ str:(c,v)=>addSt(c.src,'str',v),
+ maxhp:(c,v)=>{c.src.max+=v;c.src.hp+=v;pop(c.src,`最大HP+${v}`,'psn')},
+ blockIfNone:(c,v)=>{if(!c.src.block)addBlock(c.src,v)},
+ bleed:(c,v)=>{const l=Math.min(v,c.src.hp-1);if(l>0){c.src.hp-=l;pop(c.src,`-${l}`,'dmg')}},
+ gain:(c,r)=>{const p=Object.keys(CARDS).filter(id=>!CARDS[id].basic&&!CARDS[id].upOf&&CARDS[id].rar===r),id=p[rnd(p.length)];S.deck.push(id);(S.gotCards=S.gotCards||[]).push(id)}
+};
+const FX_TXT={dmg:(v,n=1)=>`造成 ${v} 傷害${n>1?` ×${n}`:''}`,draw:v=>`抽 ${v} 張牌`,energy:v=>`獲得 ${v} 能量`,lose:v=>`失去 ${v} HP`,heal:v=>`回復 ${v} HP`,block:v=>`獲得 ${v} 格擋`,vuln:v=>`施加 ${v} 易傷`,weak:v=>`施加 ${v} 虛弱`,poison:v=>`施加 ${v} 中毒`,str:v=>`獲得 ${v} 力量`};
+const FX_SHORT={dmg:(v,n=1)=>`傷${v}${n>1?`×${n}`:''}`,draw:v=>`抽${v}`,energy:v=>`能${v}`,lose:v=>`血${v}`,heal:v=>`補${v}`,block:v=>`擋${v}`,vuln:v=>`易${v}`,weak:v=>`弱${v}`,poison:v=>`毒${v}`,str:v=>`力${v}`};
+const INTENTS={
+ drn:{icon:'🩸',alt:'吸',txt:(e,v)=>`吸血${calcDmg(v,e,S.p)}`,run:(e,v)=>{const h=S.p.hp;hit(S.p,calcDmg(v,e,S.p));const g=Math.min(h-S.p.hp,e.max-e.hp);if(g>0){e.hp+=g;pop(e,`+${g}`,'st')}}},
+ atk:{icon:'⚔️',alt:'攻',txt:(e,v,n=1)=>calcDmg(v,e,S.p)+(n>1?`×${n}`:''),run:(e,v,n=1)=>{for(let k=0;k<n;k++)hit(S.p,calcDmg(v,e,S.p))}},
+ def:{icon:'🛡️',alt:'守',txt:(e,v)=>v,run:(e,v)=>addBlock(e,v)},
+ dbf:{icon:'🔮',alt:'咒',txt:(e,s,n)=>`${I(STATUS[s])}${n}`,run:(e,s,n)=>addSt(S.p,s,n)},
+ buf:{icon:'✨',alt:'強',txt:(e,s,n)=>`${I(STATUS[s])}${n}`,run:(e,s,n)=>addSt(e,s,n)}
+};
+const STATUS={vuln:{name:'易傷',icon:'💔',alt:'傷'},weak:{name:'虛弱',icon:'🥀',alt:'弱'},str:{name:'力量',icon:'💪',alt:'力'},poison:{name:'中毒',icon:'☠️',alt:'毒'},thorn:{name:'荊棘',icon:'🌵',alt:'棘'},rage:{name:'狂暴',icon:'💢',alt:'怒'}};
+const HINTS=['🌵 荊棘：你的攻擊每打中牠一下，就扣等同荊棘數值的 HP（格擋擋不掉，最少剩 1）','💢 狂暴：牠的 HP 剩一半以下時，每下攻擊增加狂暴數值的傷害','🩸 吸血：牠的攻擊扣掉你多少 HP，就回復多少（用格擋擋住就回不到）'];
+const HINT_ID={thorn:0,rage:1,drn:2};
+const tip=k=>k in HINT_ID&&S.sel<0?` data-a="info" data-i="${HINT_ID[k]}"`:'';
+const calcDmg=(base,src,tgt)=>{let d=base+(src.st.str||0)+(src.st.rage&&src.hp*2<=src.max?src.st.rage:0);if(src.st.weak)d*=1-CFG.weakCut;if(tgt.st.vuln)d*=1+CFG.vulnUp;return Math.max(0,Math.floor(d))};
+
+let S,turnLocked=false;
+const rnd=n=>Math.floor(Math.random()*n);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const live=()=>S.enemies.filter(e=>e.hp>0);
+const spOf=id=>{const x=ENEMIES[id].sp;return x&&S.tier>=x.from?x:{}};
+const patOf=id=>spOf(id).pat||ENEMIES[id].pat;
+const pat=e=>{const p=patOf(e.id);return p[e.i%p.length]};
+const I=o=>CFG.useAlt?o.alt:o.icon;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+
+const wpick=w=>{let r=rnd(Object.values(w).reduce((s,x)=>s+x,0));return Object.keys(w).find(k=>(r-=w[k])<0)};
+function genRows(){
+ const R=CFG.route,W=CFG.nodeW,rows=[['fight']];let noNC=1;
+ for(let i=1;i<CFG.nodes-2;i++){
+  const prev=rows[i-1],need=noNC>=R.maxNoNC||Math.random()<R.pNC;
+  const elOK=i>=CFG.eliteMin&&!prev.includes('elite'),restOK=!prev.includes('rest')&&i!==CFG.nodes-3;
+  let o;
+  if(need){
+   const ncw={event:W.event};if(restOK)ncw.rest=W.rest;
+   o=[elOK&&Math.random()<R.pE?'elite':'fight',wpick(ncw)];
+   if(Math.random()<R.p3){
+    const p={fight:W.fight,event:W.event};if(elOK)p.elite=W.elite;if(restOK)p.rest=W.rest;
+    o.forEach(t=>delete p[t]);
+    if(Object.keys(p).length)o.push(wpick(p));
+   }
+   noNC=0;shuffle(o);
+  }else{o=elOK?['fight','elite']:['fight'];noNC++}
+  rows.push(o);
+ }
+ rows.push(['rest'],['boss']);return rows;
+}
+function rollReward(kind){
+ const pool=Object.keys(CARDS).filter(id=>!CARDS[id].basic&&!CARDS[id].upOf),w=CFG.rewardW[kind],out=[];
+ while(out.length<CFG.rewardN){
+  const rar=wpick(w);let c=pool.filter(id=>CARDS[id].rar===rar&&!out.includes(id));
+  if(!c.length)c=pool.filter(id=>!out.includes(id));
+  out.push(c[rnd(c.length)]);
+ }
+ return S.forge?out.map(id=>Math.random()<CFG.forgeP?id+'+':id):out;
+}
+function fire(w,only){S.relics.forEach(id=>{const r=RELICS[id];if(r.when===w&&(!only||only===id))r.fx.forEach(([k,...a])=>EFFECTS[k]({src:S.p,targets:r.tg==='all'?live():[S.p]},...a))})}
+function gainRelic(){
+ const p=Object.keys(RELICS).filter(id=>!S.relics.includes(id));
+ if(!p.length)return null;
+ const id=p[rnd(p.length)];S.relics.push(id);S.gotCards=[];fire('get',id);return id;
+}
+const restGain=()=>Math.min(S.p.max-S.p.hp,Math.round(S.p.max*CFG.restHeal));
+const upHealGain=()=>Math.min(S.p.max-S.p.hp,Math.round(S.p.max*CFG.upHeal));
+const upIds=()=>purgeIds().filter(id=>CARDS[id+'+']);
+const purgeIds=()=>Object.keys(CARDS).filter(id=>S.deck.includes(id));
+function pickEvent(){
+ let p=Object.keys(EVENTS).filter(id=>!S.seen.includes(id));
+ if(!p.length){S.seen=[];p=Object.keys(EVENTS)}
+ const id=p[rnd(p.length)];S.seen.push(id);return id;
+}
+const store={
+ get(k,d){try{const v=localStorage.getItem('tower.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+ set(k,v){try{localStorage.setItem('tower.'+k,JSON.stringify(v))}catch(e){}}
+};
+let REC=store.get('rec',null),PAD=store.get('pad',0),TSEL=store.get('tsel',0);
+if(!REC||!Number.isInteger(REC.best)||!Number.isInteger(REC.clears)||REC.best<0||REC.best>CFG.nodes||REC.clears<0)REC={best:0,clears:0};
+if(!Number.isInteger(REC.tier)||REC.tier<1||REC.tier>MAXT)REC.tier=1;
+if(!REC.sc||typeof REC.sc!=='object'||Array.isArray(REC.sc))REC.sc={};
+for(const k of Object.keys(REC.sc))if(!Object.prototype.hasOwnProperty.call(CLASSES,k)||!Number.isInteger(REC.sc[k])||REC.sc[k]<0||REC.sc[k]>999999)delete REC.sc[k];
+if(!REC.top||typeof REC.top!=='object'||Array.isArray(REC.top))REC.top={};
+for(const k of Object.keys(REC.top)){if(!Object.prototype.hasOwnProperty.call(CLASSES,k)||!Array.isArray(REC.top[k]))delete REC.top[k];else REC.top[k]=sortTop(REC.top[k].filter(validEntry).map(normE)).slice(0,CFG.topN)}
+for(const k of Object.keys(REC.sc))if(REC.sc[k]>0&&!(REC.top[k]&&REC.top[k].length))REC.top[k]=[[REC.sc[k],0,0,0,0,0,0,1]];
+REC.cs=mergeCS(csOk(REC.cs)?REC.cs:{},csFromTop(REC.top));
+// 通關過某階（cs 長度＝最高通關階級）就解鎖下一階，讓新增階級前的舊紀錄直接生效
+function unlockFromCs(){for(const a of Object.values(REC.cs))if(a.length)REC.tier=Math.max(REC.tier,Math.min(MAXT,a.length+1))}
+unlockFromCs();
+if(!CFG.pads.includes(PAD))PAD=0;
+const applyPad=()=>document.documentElement.style.setProperty('--top-pad',PAD+'px');
+const gear=()=>`<span class="gear" data-a="set">${I(UI.gear)}</span>`;
+function recordNode(n){if(n>REC.best){REC.best=n;store.set('rec',REC)}}
+function calcScore(){const C=CFG.score;let s=0;for(let i=0;i<S.node;i++)s+=C[S.nodes[i]]||0;if(S.over==='win'&&S.kind==='boss')s+=C.boss+S.p.hp*C.hp;return Math.max(0,Math.round(s*(1+CFG.tierScore*((S.tier||1)-1)))-(S.spent||0))}
+function validEntry(e){return Array.isArray(e)&&(e.length===7||e.length===8)&&e.every(Number.isInteger)&&e[0]>=0&&e[0]<=999999&&e[1]>=0&&e[1]<=15&&(e[2]===0||e[2]===1)&&e[3]>=0&&e[3]<=999&&e[4]>=0&&e[4]<=99&&e[5]>=0&&e[5]<=9&&e[6]>=0&&e[6]<=99999999&&(e.length===7||(e[7]>=1&&e[7]<=99))}
+function normE(e){return e.length===7?e.concat([1]):e}
+function csOk(o){return !!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>Object.prototype.hasOwnProperty.call(CLASSES,k)&&Array.isArray(o[k])&&o[k].length<=MAXT&&o[k].every(v=>Number.isInteger(v)&&v>=0&&v<=999999))}
+function csFromTop(top){const cs={};for(const k in top)for(const e of top[k])if(e[2]===1&&e[1]>0){const a=cs[k]=cs[k]||[],i=(e[7]||1)-1;if(i>=MAXT)continue;while(a.length<=i)a.push(0);a[i]=Math.max(a[i],e[0])}return cs}
+function mergeCS(a,b){const r={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[k]||[],y=b[k]||[];r[k]=Array.from({length:Math.max(x.length,y.length)},(_,i)=>Math.max(x[i]||0,y[i]||0))}return r}
+const supplyFloor=t=>Math.round(CFG.supplyFloor*(1+CFG.tierScore*Math.max(0,t-2))); // 保底隨額度來源階級的得分倍率
+const supply=(t,k)=>t>=2?Math.max(supplyFloor(t),((REC.cs[k||(S&&S.cls)||'warden']||[])[t-2])||0):0;
+// 出發補給：RVAL 為各遺物的強度值（機器人量測的通關率增幅），價格＝強度×priceK×額度來源階級的得分倍率
+const RVAL={forge:15,scroll:5,tome:11,lore:11,flame:11,sprout:13,ration:14,mask:14,tooth:15,web:15,beads:16,apple:18,ring:19,anchor:22,spear:22,lantern:23,charm:25};
+const price=(id,t)=>Math.round((RVAL[id]||15)*CFG.priceK*(1+CFG.tierScore*Math.max(0,t-2))/5)*5;
+const offerAt=i=>i<S.offers.length?S.offers[i]:'forge'; // 補給畫面第 i 項：3 個遺物之後固定是鍛造圖譜
+const prepCost=()=>S.picked.reduce((s,i)=>s+price(offerAt(i),S.tier),0);
+let OFFERS=null;
+function offerIds(){
+ let a=OFFERS||store.get('offers',null);
+ if(!Array.isArray(a)||a.length!==CFG.offers||new Set(a).size!==a.length||!a.every(id=>Object.prototype.hasOwnProperty.call(RELICS,id))){const p=Object.keys(RELICS);a=[];while(a.length<CFG.offers)a.push(p.splice(rnd(p.length),1)[0]);store.set('offers',a)}
+ return OFFERS=a}
+function beginRun(t){if(t>=2)S={scr:'prep',tier:t,offers:offerIds(),picked:[],fxq:[]};else startRun(t)}
+function depart(){
+ const t=S.tier,all=S.picked.map(offerAt),ids=all.filter(id=>id!=='forge'),cost=prepCost(),got=[];
+ if(cost>supply(t))return;
+ OFFERS=null;store.set('offers',null);
+ startRun(t);S.spent=cost;S.forge=all.includes('forge')?1:0;
+ for(const id of ids){S.relics.push(id);S.gotCards=[];fire('get',id);got.push(...S.gotCards)}
+ S.fxq=[];
+ if(all.length)S.msg=`補給：${all.map(id=>(id==='forge'?FORGE:RELICS[id]).name).join('、')}（−${cost} 分）${got.length?`，獲得「${got.map(i=>CARDS[i].name).join('、')}」`:''}`;
+}
+function sortTop(l){return l.slice().sort((a,b)=>b[0]-a[0]||b[2]-a[2]||a[6]-b[6])}
+function mergeTop(a,b){const seen=new Set();return sortTop(a.concat(b).map(normE).filter(e=>{const k=e.join(',');if(seen.has(k))return false;seen.add(k);return true})).slice(0,CFG.topN)}
+function recordScore(){const n=calcScore(),win=S.over==='win',k=S.cls;let ch=false;
+ if(n>(REC.sc[k]||0)){REC.sc[k]=n;ch=true}
+ if(n>0){const e=[n,win?CFG.nodes:S.node+1,win?1:0,win?S.p.hp:0,S.deck.length,S.relics.length,Math.floor(Date.now()/60000),S.tier],l=sortTop((REC.top[k]||[]).concat([e])).slice(0,CFG.topN);REC.top[k]=l;S.rank=l.indexOf(e)+1;ch=true}
+ if(win){const a=REC.cs[k]=REC.cs[k]||[],i=S.tier-1;while(a.length<=i)a.push(0);if(n>a[i]){a[i]=n;ch=true}}
+ if(win&&S.tier<MAXT&&REC.tier<=S.tier){REC.tier=S.tier+1;S.unl=REC.tier;TSEL=REC.tier;store.set('tsel',TSEL);ch=true}
+ if(ch)store.set('rec',REC);return n}
+function startRun(t=1){const prev=REC.best;newRun();S.tier=Math.min(Math.max(1,t|0),MAXT);TSEL=S.tier;store.set('tsel',TSEL);if(S.tier>10)S.boss=BOSS_MIX[rnd(BOSS_MIX.length)];S.prev=prev;S.prevSc=REC.sc[S.cls]||0;recordNode(1)}
+function goHome(){S={scr:'home',fxq:[],ts:TSEL>=1&&TSEL<=REC.tier?TSEL:REC.tier}}
+let codeTxt='',codeNote=['',''],impArm=false;
+function showSet(){
+ const can=['map','home','rank'].includes(S.scr);
+ document.getElementById('layer').innerHTML=`<div class="ov"><div class="md"><h2>設定</h2><h3>畫面上方留白</h3><p><small>被 Safari 工具列遮住時調大，數字是像素</small></p><div class="chips">${CFG.pads.map(v=>`<div class="chip${v===PAD?' on':''}" data-pad="${v}">${v}</div>`).join('')}</div><h3>存檔碼</h3><p><small>${can?(S.scr==='map'?'目前會匯出：最高紀錄、排行榜＋進行中的一局':'目前會匯出：最高紀錄與排行榜'):'進行中的一局只能在地圖畫面匯出，請先回到地圖'}<br>匯入時最高紀錄取較高者，排行榜合併後取前 10 名</small></p><textarea id="code" placeholder="匯出後顯示在這裡；匯入請貼上存檔碼" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div class="note ${codeNote[1]}" id="note">${codeNote[0]}</div><div class="brow"><button data-exp="1"${can?'':' disabled'}>匯出</button><button data-cp="1">複製</button><button data-imp="1">匯入</button></div><button data-close="1">關閉</button></div></div>`;
+ document.getElementById('code').value=codeTxt;
+}
+function setPad(v){if(CFG.pads.includes(v)){PAD=v;store.set('pad',v);applyPad();showSet()}}
+const TYORD=['攻擊','技能','能力'];
+function showPile(t){
+ const bt=S.scr==='battle',tabs=bt?[['牌組',S.deck],['抽牌堆',S.draw],['棄牌堆',S.disc]]:[['牌組',S.deck]];
+ if(!tabs[t])t=0;
+ const src=tabs[t][1],ids=[...new Set(src)].sort((a,b)=>{const x=CARDS[a],y=CARDS[b];return TYORD.indexOf(x.type)-TYORD.indexOf(y.type)||x.cost-y.cost||x.name.localeCompare(y.name,'zh-Hant')});
+ document.getElementById('layer').innerHTML=`<div class="ov"><div class="md vw"><h2>${bt?'牌堆檢視':`牌組（${src.length} 張）`}</h2>${bt?`<div class="chips">${tabs.map((x,i)=>`<div class="chip${i===t?' on':''}" data-vt="${i}">${x[0]} ${x[1].length}</div>`).join('')}</div>`:''}<div class="vl">${t===1?'<small class="hn">依類型與費用排列，不是抽牌順序</small>':''}${ids.length?ids.map(id=>cardRow(id,false,'',0,src.filter(x=>x===id).length)).join(''):'<p>沒有牌</p>'}</div><button class="sec" data-close="1">關閉</button></div></div>`;
+}
+const layer=document.getElementById('layer');
+const setNote=(t,c='')=>{codeNote=[t,c];const n=document.getElementById('note');if(n){n.textContent=t;n.className='note '+c}};
+const NODE_CH={fight:'f',elite:'e',event:'v',rest:'r',boss:'b'},SAVE_V=9;
+const has=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
+const b64=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>atob(s.replace(/-/g,'+').replace(/_/g,'/'));
+const chk=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
+function makeCode(){
+ const run=S.scr==='map'?[S.p.hp,S.p.max,S.node,S.nodes.map((t,i)=>i<S.node?NODE_CH[t]:'-').join(''),S.deck,S.relics,S.seen,S.rows.map(r=>r.map(t=>NODE_CH[t]).join('')),S.cls,S.tier,S.spent||0,S.forge||0,S.boss||'']:null;
+ const pl=b64(JSON.stringify({r:[REC.best,REC.clears,REC.sc,REC.top,REC.tier,REC.cs],g:run}));
+ return `TOWER.${SAVE_V}.${pl}.${chk(pl)}`;
+}
+function parseCode(raw){
+ const s=String(raw).replace(/[\s\u3000\u200b-\u200d\ufeff]+/g,'');
+ if(!s)return{err:'請先貼上存檔碼'};
+ const m=/^tower\.(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-z]+)$/i.exec(s);
+ if(!m)return{err:'格式不對，請確認有貼完整的存檔碼'};
+ const ver=+m[1];if(!Number.isInteger(ver)||ver<1||ver>SAVE_V)return{err:`存檔版本 ${m[1]} 不支援（目前是 ${SAVE_V}）`};
+ if(chk(m[2])!==m[3].toLowerCase())return{err:'校驗碼不符，可能少貼或貼錯了字'};
+ let d;try{d=JSON.parse(unb64(m[2]))}catch(e){return{err:'存檔碼內容損壞'}}
+ const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,uniq=a=>Array.isArray(a)&&new Set(a).size===a.length;
+ if(!d||!Array.isArray(d.r)||!int(d.r[0],0,CFG.nodes)||!int(d.r[1],0,9999)||(ver>=5&&!int(d.r[4],1,MAXT))||(ver>=6&&!csOk(d.r[5])))return{err:'存檔碼內容不合法（紀錄）'};
+ let run=null;
+ if(d.g!==null){
+  const g=d.g,rev=Object.fromEntries(Object.entries(NODE_CH).map(([k,c])=>[c,k]));
+  if(!Array.isArray(g)||g.length!==(ver===1?7:ver<5?9:ver<6?10:ver<8?11:ver<9?12:13))return{err:'存檔碼內容不合法（進行中的一局）'};
+  const[hp,max,node,ns,deck,relics,seen,rw,cls,tier,spent,forge,boss]=g;let rows=null,nodes=null;
+   if(typeof ns==='string'&&ns.length===CFG.nodes){
+    if(ver===1){nodes=[...ns].map(c=>rev[c]);rows=nodes.map(t=>t?[t]:null)}
+    else if(Array.isArray(rw)&&rw.length===CFG.nodes&&rw.every(x=>typeof x==='string'&&x.length>=1&&x.length<=3&&new Set(x).size===x.length&&[...x].every(c=>has(rev,c)))){rows=rw.map(x=>[...x].map(c=>rev[c]));nodes=rows.map((o,i)=>i<node?rev[ns[i]]:(o.length===1?o[0]:null))}
+   }
+   const rowsOk=!!rows&&rows.every(Boolean)&&rows[CFG.nodes-1].length===1&&rows[CFG.nodes-1][0]==='boss'&&rows.slice(0,-1).every(o=>!o.includes('boss')),
+    nodesOk=!!nodes&&rowsOk&&nodes.every((t,i)=>i<node?!!t&&rows[i].includes(t):(t===null||(rows[i].length===1&&rows[i][0]===t)));
+  const good=int(max,1,999)&&int(hp,1,max)&&int(node,0,CFG.nodes-1)&&rowsOk&&nodesOk&&(ver===1||has(CLASSES,cls))&&(ver<5||(int(tier,1,MAXT)&&tier<=d.r[4]))&&(ver<6||int(spent,0,999999))&&(ver<8||int(forge,0,1))
+   &&Array.isArray(deck)&&deck.length>=CFG.minDeck&&deck.length<=99&&deck.every(id=>has(CARDS,id)&&(ver>=7||!CARDS[id].upOf))
+   &&(ver<9?!(tier>10):tier>10?BOSS_MIX.includes(boss):boss==='')
+    &&uniq(relics)&&relics.every(id=>has(RELICS,id))&&uniq(seen)&&seen.every(id=>has(EVENTS,id));
+  if(!good)return{err:'存檔碼內容不合法（進行中的一局）'};
+  run={hp,max,node,nodes,rows,cls:ver===1?'warden':cls,tier:ver<5?1:tier,spent:ver<6?0:spent,forge:ver<8?0:forge,boss:ver<9?'':boss,deck:deck.slice(),relics:relics.slice(),seen:seen.slice()};
+ }
+ const sc={};
+ if(ver>=3){const o=d.r[2];if(!o||typeof o!=='object'||Array.isArray(o))return{err:'存檔碼內容不合法（紀錄）'};for(const k of Object.keys(o)){if(!has(CLASSES,k)||!int(o[k],0,999999))return{err:'存檔碼內容不合法（紀錄）'};sc[k]=o[k]}}
+ const top={};
+ if(ver>=4){const o=d.r[3];if(!o||typeof o!=='object'||Array.isArray(o))return{err:'存檔碼內容不合法（排行榜）'};for(const k of Object.keys(o)){if(!has(CLASSES,k)||!Array.isArray(o[k])||o[k].length>CFG.topN||!o[k].every(validEntry))return{err:'存檔碼內容不合法（排行榜）'};top[k]=o[k]}}
+ return{rec:{best:d.r[0],clears:d.r[1],sc,top,tier:ver>=5?d.r[4]:1,cs:mergeCS(ver>=6?d.r[5]:{},csFromTop(top))},run};
+}
+function applyCode(p){
+ REC.best=Math.max(REC.best,p.rec.best);REC.tier=Math.max(REC.tier,p.rec.tier);REC.cs=mergeCS(REC.cs,p.rec.cs);unlockFromCs();REC.clears=Math.max(REC.clears,p.rec.clears);
+  for(const k in p.rec.sc)REC.sc[k]=Math.max(REC.sc[k]||0,p.rec.sc[k]);
+  for(const k in p.rec.top){REC.top[k]=mergeTop(REC.top[k]||[],p.rec.top[k]);if(REC.top[k][0])REC.sc[k]=Math.max(REC.sc[k]||0,REC.top[k][0][0])}
+  for(const k in REC.sc)if(REC.sc[k]>0&&!(REC.top[k]&&REC.top[k].length))REC.top[k]=[[REC.sc[k],0,0,0,0,0,0,1]];
+ if(p.run){
+  const r=p.run;
+  S={p:{hp:r.hp,max:r.max,block:0,st:{}},node:r.node,rows:r.rows,nodes:r.nodes,cls:r.cls,tier:r.tier,spent:r.spent,forge:r.forge,boss:r.boss,rp:-1,deck:r.deck,relics:r.relics,scr:'map',over:null,reward:null,drop:null,rsel:-1,psel:null,ev:null,seen:r.seen,msg:'',fxq:[],prev:REC.best,prevSc:REC.sc[r.cls]||0};
+  recordNode(r.node+1);
+ }
+ store.set('rec',REC);render();
+}
+function exportCode(){
+ if(S.scr!=='map'&&S.scr!=='home')return setNote('請先回到地圖畫面再匯出','err');
+ codeTxt=makeCode();document.getElementById('code').value=codeTxt;impArm=false;
+ setNote(S.scr==='map'?'已匯出：最高紀錄＋進行中的一局':'已匯出：最高紀錄','ok');
+}
+function copyCode(){
+ const ta=document.getElementById('code');
+ if(!ta.value)return setNote('先按「匯出」產生存檔碼','err');
+ const done=()=>setNote('已複製','ok');
+ const fb=()=>{try{ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);document.execCommand('copy')?done():setNote('已全選，請長按後選「拷貝」','ok')}catch(e){setNote('已全選，請長按後選「拷貝」','ok')}};
+ try{navigator.clipboard.writeText(ta.value).then(done,fb)}catch(e){fb()}
+}
+function importCode(){
+ if(turnLocked)return setNote('敵人行動中，請稍後再匯入','err');
+ codeTxt=document.getElementById('code').value;
+ const p=parseCode(codeTxt);
+ if(p.err){impArm=false;return setNote(p.err,'err')}
+ const live=!!S.p&&S.scr!=='home';
+ if(p.run&&live&&!impArm){impArm=true;return setNote('會覆蓋目前進行中的一局，確定的話再按一次「匯入」','err')}
+ impArm=false;applyCode(p);showSet();
+ setNote(`已匯入：最高紀錄第 ${REC.best} 節點${p.run?`，並載入進行中的一局（第 ${p.run.node+1} 節點）`:''}`,'ok');
+}
+layer.addEventListener('input',ev=>{if(ev.target.id==='code'){codeTxt=ev.target.value;impArm=false}});
+layer.addEventListener('click',ev=>{
+ const el=ev.target.closest('[data-pad],[data-close],[data-exp],[data-cp],[data-imp],[data-vt]');
+ if(!el)return;
+ const d=el.dataset;
+ if(d.close){layer.innerHTML='';codeTxt='';codeNote=['',''];impArm=false}
+ else if(d.pad!==undefined)setPad(+d.pad);
+ else if(d.exp)exportCode();
+ else if(d.cp)copyCode();
+ else if(d.imp)importCode();
+ else if(d.vt!==undefined)showPile(+d.vt);
+});
+function newRun(){const rw=genRows();S={p:{hp:CFG.hp,max:CFG.hp,block:0,st:{}},node:0,rows:rw,nodes:rw.map(o=>o.length===1?o[0]:null),cls:'warden',tier:1,spent:0,forge:0,rp:-1,deck:CFG.startDeck.slice(),relics:[],scr:'map',over:null,reward:null,drop:null,rsel:-1,psel:null,ev:null,seen:[],msg:'',fxq:[]}}
+function go(){
+ const n=NODES[S.nodes[S.node]];
+ if(n.fight)newFight(n.fight);
+ else if(n.scr){Object.assign(S,{scr:n.scr,psel:null,msg:''});if(n.enter)n.enter()}
+ else S.msg=`「${n.name}」尚未開放`;
+}
+function advance(msg=''){
+ Object.assign(S,{node:S.node+1,scr:'map',over:null,reward:null,drop:null,rsel:-1,rp:-1,psel:null,msg});
+ recordNode(S.node+1);
+}
+const ACT={
+ go:()=>{if(S.scr!=='map')return;const o=S.rows[S.node],t=o.length===1?o[0]:o[S.rp];if(!t){S.msg='請先選一條路線';return}S.nodes[S.node]=t;S.rp=-1;go()},
+  route:i=>{if(S.scr==='map'&&S.rows[S.node][i])S.rp=i},
+ pick:i=>{if(S.reward)S.rsel=i},
+ take:()=>{if(S.reward&&S.rsel>=0){S.deck.push(S.reward[S.rsel]);advance()}},
+ skip:()=>{if(S.reward)advance()},
+ restart:()=>{if(S.over)beginRun(S.tier)},
+ next:()=>{if(S.over==='win'&&S.kind==='boss'&&S.tier<MAXT&&REC.tier>S.tier)beginRun(S.tier+1)},
+ buy:i=>{if(S.scr!=='prep'||!(i>=0&&i<=S.offers.length))return;const k=S.picked.indexOf(i);if(k>=0)S.picked.splice(k,1);else if(S.picked.length<CFG.maxBuy&&prepCost()+price(offerAt(i),S.tier)<=supply(S.tier))S.picked.push(i)},
+ depart:()=>{if(S.scr==='prep')depart()},
+ prepback:()=>{if(S.scr==='prep')goHome()},
+ info:i=>{if(S.scr==='battle'&&!S.over)S.msg=HINTS[i]},
+ tjump:()=>{if(S.scr==='home')S.ts=(S.ts||1)<REC.tier?REC.tier:1},
+ tsel:i=>{if(S.scr==='home')S.ts=Math.min(REC.tier,Math.max(1,(S.ts||1)+i))},
+ home:()=>{if(S.over)goHome()},
+ start:()=>{if(S.scr==='home')beginRun(Math.min(S.ts||1,REC.tier))},
+ rank:()=>{if(S.scr==='home')S={scr:'rank',fxq:[],rk:Object.keys(CLASSES)[0]}},
+ rkcls:i=>{if(S.scr==='rank'){const k=Object.keys(CLASSES)[i];if(k)S.rk=k}},
+ rkback:()=>{if(S.scr==='rank')goHome()},
+ set:()=>showSet(),
+ forge:()=>{if(S.forge){S.sel=-1;S.msg=`${I(FORGE)} ${FORGE.name}：${FORGE.desc}`}},
+ pile:i=>{if(S.deck&&S.scr!=='home'&&S.scr!=='rank')showPile(i)},
+ relic:i=>{const r=RELICS[S.relics[i]];if(r){S.sel=-1;S.msg=`${I(r)} ${r.name}：${r.desc}`}},
+ heal:()=>{if(S.scr!=='rest')return;const g=restGain();S.p.hp+=g;advance(`休息：回復了 ${g} HP`)},
+ purge:()=>{if(S.scr==='rest'&&S.deck.length>CFG.minDeck)Object.assign(S,{scr:'purge',psel:null})},
+ ppick:i=>{if(S.scr==='purge')S.psel=purgeIds()[i]},
+ pdel:()=>{if(S.scr==='purge'&&S.deck.includes(S.psel)&&S.deck.length>CFG.minDeck){S.deck.splice(S.deck.indexOf(S.psel),1);advance(`已刪除「${CARDS[S.psel].name}」`)}},
+ pback:()=>{if(S.scr==='purge')Object.assign(S,{scr:'rest',psel:null})},
+ upgrade:()=>{if(S.scr==='rest'&&upIds().length)Object.assign(S,{scr:'upgrade',psel:null})},
+ uppick:i=>{if(S.scr==='upgrade')S.psel=upIds()[i]},
+ updo:()=>{const id=S.psel;if(S.scr!=='upgrade'||!S.deck.includes(id)||!CARDS[id+'+'])return;const g=upHealGain();S.deck[S.deck.indexOf(id)]=id+'+';S.p.hp+=g;advance(`已升級「${CARDS[id].name}」，回復 ${g} HP`)},
+ upback:()=>{if(S.scr==='upgrade')Object.assign(S,{scr:'rest',psel:null})},
+ opt:i=>{
+  if(S.scr!=='event')return;
+  const e=EVENTS[S.ev],o=e.opts[i];
+  if(!o||!evOk(o))return;
+  const r=runFx(o.fx);
+  advance(`${e.name}：${o.t}${r?`，${r}`:''}`);
+ }
+};
+function newFight(kind){
+ const ids=makeFight(kind);S.kind=kind;S.p.st={};S.p.block=0;
+ Object.assign(S,{
+  enemies:ids.map(id=>({id,hp:eHp(id),max:eHp(id),block:0,st:{...spOf(id).st},i:rnd(patOf(id).length)})),
+  draw:shuffle(S.deck.slice()),disc:[],exh:[],hand:[],turn:0,sel:-1,over:null,fxq:[],msg:'',act:null,scr:'battle',reward:null,drop:null,rsel:-1
+ });
+ startTurn();fire('bt');
+}
+function startTurn(){
+ S.turn++;S.p.block=0;S.energy=CFG.energy;S.sel=-1;S.phase='player';
+ poisonTick(S.p);if(S.p.hp<=0){S.over='lose';return}
+ drawCards(CFG.hand);S.msg=`第 ${S.turn} 回合，點一張牌`;
+ if(S.turn===1&&S.enemies.some(e=>e.st.thorn||e.st.rage||patOf(e.id).some(x=>x[0]==='drn')))S.msg+='（點敵人的招式標籤看說明）';
+}
+function drawCards(n){
+ for(let k=0;k<n;k++){
+  if(S.hand.length>=CFG.handMax)return;
+  if(!S.draw.length){if(!S.disc.length)return;S.draw=shuffle(S.disc);S.disc=[]}
+  S.hand.push(S.draw.pop());
+ }
+}
+function pop(t,txt,cls){S.fxq.push({t,txt,cls})}
+function hit(t,n){
+ const b=Math.min(t.block,n),d=n-b;
+ t.block-=b;t.hp=Math.max(0,t.hp-d);
+ pop(t,d?`-${d}`:'擋住',d?'dmg':'blk');
+}
+function addSt(t,k,n){t.st[k]=(t.st[k]||0)+n;pop(t,`${I(STATUS[k])}+${n}`,'st')}
+function poisonTick(t){const n=t.st.poison||0;if(!n)return;t.hp=Math.max(0,t.hp-n);pop(t,`-${n}`,'psn');if(--t.st.poison<=0)delete t.st.poison}
+function decSt(t){for(const k of ['vuln','weak'])if(t.st[k]&&--t.st[k]<=0)delete t.st[k]}
+function checkWin(){
+ if(live().length||S.over)return;
+ S.over='win';fire('win');
+ if(S.kind==='boss'){REC.clears++;recordNode(CFG.nodes);store.set('rec',REC)}
+ S.reward=S.kind==='boss'?null:rollReward(S.kind);
+ S.drop=S.kind==='elite'&&Math.random()<CFG.eliteRelic?gainRelic():null;
+}
+function addBlock(t,n){t.block+=n;pop(t,`+${n}`,'blk')}
+
+function play(i,tgt){
+ const id=S.hand[i],c=CARDS[id];
+ if(S.energy<c.cost){S.msg='能量不足';return}
+ const targets=c.target==='self'?[S.p]:c.target==='all'?live():[tgt];
+ S.energy-=c.cost;S.hand.splice(i,1);(c.type==='能力'?S.exh:S.disc).push(id);S.sel=-1;S.msg='';
+ const ctx={src:S.p,targets};
+ c.fx.forEach(([k,...a])=>EFFECTS[k](ctx,...a));
+ if(S.p.hp<=0&&!S.over)S.over='lose';
+ checkWin();
+}
+async function endTurn(){
+ S.disc.push(...S.hand);S.hand=[];S.sel=-1;S.phase='enemy';fire('te');decSt(S.p);S.msg='敵人行動中';
+ render();await wait(CFG.enemyDelay/2);
+ for(const e of live()){
+  S.act=e;e.block=0;poisonTick(e);
+  if(e.hp<=0){checkWin();render();if(S.over){S.act=null;return}await wait(CFG.enemyDelay/2);continue}
+  const [k,...a]=pat(e);INTENTS[k].run(e,...a);e.i++;decSt(e);
+  render();await wait(CFG.enemyDelay);
+  if(S.p.hp<=0){S.act=null;S.over='lose';return}
+ }
+ S.act=null;startTurn();
+}
+
+async function act(fn){
+ if(turnLocked)return;
+ turnLocked=true;
+ try{await fn()}
+ catch(err){console.error(err);if(S)S.msg='發生錯誤：'+err.message}
+ finally{turnLocked=false;render()}
+}
+function onTap(a,i){
+ if(ACT[a])return ACT[a](i);
+ if(S.scr!=='battle'||S.over||S.phase!=='player')return;
+ if(a==='end')return endTurn();
+ const sc=S.sel>=0?CARDS[S.hand[S.sel]]:null;
+ if(a==='card'){
+  const c=CARDS[S.hand[i]];
+  if(S.sel===i){if(c.target==='single')S.sel=-1;else play(i)}
+  else if(c.cost>S.energy)S.msg='能量不足';
+  else S.sel=i;
+ }else if(a==='enemy'&&sc){
+  const e=S.enemies[i];
+  if(e.hp<=0)return;
+  if(sc.target==='self')S.msg='這張牌要用在自己身上';
+  else play(S.sel,sc.target==='single'?e:null);
+ }else if(a==='self'&&sc&&sc.target==='self')play(S.sel);
+}
+
+function bar(h,m){return `<div class="bar"><i style="width:${100*h/m}%"></i><b>${h}/${m}</b></div>`}
+function sts(t){return `<div class="sts">${Object.entries(t.st).map(([k,n])=>`<span class="stb"${tip(k)}>${I(STATUS[k])}${STATUS[k].name}${n}</span>`).join('')}</div>`}
+function fxs(t){return S.fxq.filter(f=>f.t===t).map(f=>`<span class="pop ${f.cls}">${f.txt}</span>`).join('')}
+function render(){
+ if(SCR[S.scr])return SCR[S.scr]();
+ const sc=S.sel>=0?CARDS[S.hand[S.sel]]:null,pl=S.phase==='player'&&!S.over;
+ const en=S.enemies.map((e,i)=>{
+  const d=ENEMIES[e.id],[k,...a]=pat(e),tg=sc&&sc.target!=='self'&&e.hp>0;
+  return `<div class="en${e.hp<=0?' dead':''}${tg?' tg':''}${S.act===e?' acting':''}" data-a="enemy" data-i="${i}">
+<div class="intent"${e.hp>0?tip(k):''}>${e.hp>0?`${I(INTENTS[k])} ${INTENTS[k].txt(e,...a)}`:'　'}</div>
+<div class="face">${I(d)}</div><div class="nm">${d.name}</div>${bar(e.hp,e.max)}
+<div class="blk">${e.block?`🛡 ${e.block}`:'　'}</div>${sts(e)}${fxs(e)}</div>`}).join('');
+ const hand=S.hand.map((id,i)=>{
+  const c=CARDS[id];
+  return `<div class="card ${TYPE_CLS[c.type]}${i===S.sel?' sel':''}${c.cost>S.energy?' dis':''}" data-a="card" data-i="${i}"><span class="cost">${c.cost}</span><div class="ci">${I(c)}</div><div class="cn">${c.name}</div><div class="cs">${c.fx.map(([k,...a])=>FX_SHORT[k](...a)).join(' ')}</div></div>`}).join('');
+ let t1=S.msg,t2='';
+ if(sc){
+  t1=`${sc.name}（${sc.type}・${sc.rar}，${sc.cost} 能量）：${sc.fx.map(([k,...a])=>FX_TXT[k](...a)).join('，')}`;
+  t2={single:'再點一個敵人來出牌',all:'再點一次這張牌，或點任一敵人',self:'再點一次這張牌，或點自己'}[sc.target];
+ }
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>第 ${S.node+1}/${CFG.nodes} 節點${{normal:'',elite:'（精英）',boss:'（Boss）'}[S.kind]}</span><span>第 ${S.turn} 回合</span>${gear()}</div>
+${rlRow()}<div class="field">${en}</div>
+<div class="pl${sc&&sc.target==='self'?' tg':''}" data-a="self"><div class="face">${I(PLAYER)}</div>
+<div class="pi"><div class="nm">${PLAYER.name}　<span class="blk">${S.p.block?`🛡 ${S.p.block}`:''}</span></div>${bar(S.p.hp,S.p.max)}${sts(S.p)}</div>${fxs(S.p)}</div>
+<div class="info">${t1}<small>${t2}</small></div>
+<div class="hand${S.hand.length>5?' tight':''}" style="grid-template-columns:repeat(${Math.max(5,S.hand.length)},minmax(0,1fr))">${hand}</div>
+<div class="bot"><div class="orb">⚡${S.energy}/${CFG.energy}</div><div class="pile"><span data-a="pile" data-i="1">抽牌 ${S.draw.length}</span><span data-a="pile" data-i="2">棄牌 ${S.disc.length}</span></div>
+<button class="end" data-a="end"${pl?'':' disabled'}>結束回合</button></div>
+${S.over?ov():''}`;
+ S.fxq=[];
+}
+
+function ov(){
+ if(S.over==='win'&&S.reward){
+  const rows=S.reward.map((id,i)=>cardRow(id,i===S.rsel,'pick',i)).join(''),r=S.drop&&RELICS[S.drop],rc=r?`<div class="rlc"><span class="rwi">${I(r)}</span><div><b>獲得遺物：${r.name}</b><small>${r.desc}${S.gotCards&&S.gotCards.length?`<br>獲得「${S.gotCards.map(i=>CARDS[i].name).join('、')}」`:''}</small></div></div>`:'';
+  const s=S.rsel>=0?CARDS[S.reward[S.rsel]]:null;
+  return `<div class="ov"><div class="md"><h2>勝利！</h2>${rc}<p>選一張牌加入牌組（目前 ${S.deck.length} 張）</p>${rows}<button data-a="take"${s?'':' disabled'}>${s?`加入「${s.name}」`:'請先點選一張牌'}</button><button class="sec" data-a="skip">跳過</button></div></div>`;
+ }
+ const win=S.over==='win';
+ if(!S.scored){S.scored=1;recordScore()}
+ const sc=calcScore(),cn=t=>S.nodes.slice(0,S.node).filter(x=>x===t).length,nt=win&&S.tier<MAXT?S.tier+1:0;
+ return `<div class="ov"><div class="md"><h2>${win?'通關！':'你倒下了'}</h2><p>${win?`擊敗${ENEMIES[S.enemies[0].id].name}，剩餘 HP ${S.p.hp}/${S.p.max}`:`止步於第 ${S.node+1} 個節點`}<br>${S.tier>1?`第 ${S.tier} 階　`:''}牌組 ${S.deck.length} 張　遺物 ${S.relics.length} 個${S.relics.length?`<br>${S.relics.map(id=>I(RELICS[id])).join(' ')}`:''}${S.forge?`<br>${I(FORGE)} ${FORGE.name}`:''}<br>最高紀錄：第 ${REC.best} 節點${S.prev>0&&REC.best>S.prev?'（新紀錄！）':''}<br>得分 ${sc}（最高分 ${REC.sc[S.cls]||0}）${S.prevSc>0&&sc>S.prevSc?'（新紀錄！）':''}${S.rank?`<br>排行榜第 ${S.rank} 名`:''}${S.unl?`<br>解鎖了第 ${S.unl} 階！`:''}<br><small>戰鬥 ${cn('fight')}×${CFG.score.fight}　精英 ${cn('elite')}×${CFG.score.elite}${win?`　Boss ${CFG.score.boss}　剩餘 HP ${S.p.hp}×${CFG.score.hp}`:''}${S.tier>1?`　第 ${S.tier} 階加成 ×${+(1+CFG.tierScore*(S.tier-1)).toFixed(2)}`:''}${S.spent?`　補給 −${S.spent}`:''}</small></p>${nt?`<button data-a="next">挑戰第 ${nt} 階</button>`:''}<button${nt?' class="sec"':''} data-a="restart">重新開始</button><button class="sec" data-a="home">回首頁</button></div></div>`;
+}
+function renderMap(){
+ const o=S.rows[S.node],one=o.length===1;
+ const g=S.rows.map((r,i)=>{const cur=i===S.node,past=i<S.node,k=past?S.nodes[i]:(r.length===1&&(cur||i>=CFG.nodes-2)?r[0]:null);
+  const inner=cur&&r.length>1?`<span class="mini">${r.map((t,j)=>`<i class="${j===S.rp?'on':S.rp>=0?'off':''}">${I(NODES[t])}</i>`).join('')}</span>`:`<span>${I(k?NODES[k]:UNK)}</span>`;
+  const lost=past&&r.length>1?r.filter(t=>t!==k):[];
+  return `<div class="nd${i===CFG.nodes-1?' bs':''}${past?' done':''}${cur?' cur':''}">${past?'<em>✓</em>':''}${inner}<div class="ft"><small>${i+1}</small>${lost.length?`<u>${lost.map(t=>I(NODES[t])).join('')}</u>`:''}</div></div>`}).join('');
+ const pick=one?`<div class="mt">下一站：${I(NODES[o[0]])} ${NODES[o[0]].name}</div>`:`<div class="mt">選擇路線</div><div class="routes">${o.map((t,i)=>`<div class="rt${i===S.rp?' sel':''}" data-a="route" data-i="${i}"><span>${I(NODES[t])}</span><b>${NODES[t].name}</b><small>${RT[t]}</small></div>`).join('')}</div>`;
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>牌塔${S.tier>1?` 第 ${S.tier} 階`:''}</span><span>第 ${S.node+1}/${CFG.nodes} 節點　得分 ${calcScore()}</span>${gear()}</div>
+${rlRow()}<div class="mapw">${pick}<div class="map">${g}</div>${S.tier>10?`<div style="text-align:center;font-size:15px">終點 Boss：${I(ENEMIES[S.boss])} ${ENEMIES[S.boss].name}</div>`:''}</div>
+<div class="pl"><div class="face">${I(PLAYER)}</div><div class="pi"><div class="nm">${PLAYER.name}　<span class="dk" data-a="pile" data-i="0">牌組 ${S.deck.length} 張</span></div>${bar(S.p.hp,S.p.max)}</div></div>
+<div class="info">${S.msg||(one?'點「出發」進入下一個節點':'先選一條路線，再點「出發」')}</div>
+<div class="bot"><button class="end" data-a="go"${one||S.rp>=0?'':' disabled'}>出發</button></div>`;
+}
+
+const rlRow=()=>S.relics.length||S.forge?`<div class="rl">${S.relics.map((id,i)=>`<span data-a="relic" data-i="${i}">${I(RELICS[id])}</span>`).join('')}${S.forge?`<span data-a="forge">${I(FORGE)}</span>`:''}</div>`:'';
+function cardRow(id,sel,a,i,n,ex){
+ const c=CARDS[id];
+ return `<div class="rw ${TYPE_CLS[c.type]}${sel?' sel':''}" data-a="${a}" data-i="${i}"><span class="cst">${c.cost}</span><span class="rwi">${I(c)}</span><div class="rwt"><b>${c.name}</b>${a==='pick'&&c.upOf?' <em class="ut">⬆ 升級版</em>':''}<small>${c.type}・${c.rar}</small><div>${c.fx.map(([k,...x])=>FX_TXT[k](...x)).join('，')}</div>${ex?`<div style="color:#7ddb8a">升級：${ex}</div>`:''}</div>${n>1?`<span class="rwn">×${n}</span>`:''}</div>`;
+}
+function renderRest(){
+ const g=restGain(),can=S.deck.length>CFG.minDeck;
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>休息點</span><span>第 ${S.node+1}/${CFG.nodes} 節點</span>${gear()}</div>
+${rlRow()}<div class="mapw"><div class="big">${I(NODES.rest)}</div><div class="mt">營火旁，三選一</div></div>
+<div class="pl"><div class="face">${I(PLAYER)}</div><div class="pi"><div class="nm">${PLAYER.name}　<span class="dk" data-a="pile" data-i="0">牌組 ${S.deck.length} 張</span></div>${bar(S.p.hp,S.p.max)}</div></div>
+<div class="info">${S.msg||'選一項，選了就會離開營火'}</div>
+<div class="opts"><button class="opt" data-a="heal">${I(UI.heal)} 休息：回復 ${g} HP<small>最多回復 ${Math.round(CFG.restHeal*100)}% 最大生命</small></button><button class="opt" data-a="purge"${can?'':' disabled'}>${I(UI.purge)} 刪除一張牌<small>${can?'從牌組永久移除一張':'牌組太少，無法再刪'}</small></button><button class="opt" data-a="upgrade"${upIds().length?'':' disabled'}>⬆️ 升級一張牌，回復 ${upHealGain()} HP<small>${upIds().length?`回復最多 ${Math.round(CFG.upHeal*100)}% 最大生命`:'沒有可升級的牌'}</small></button></div>`;
+}
+function renderPurge(){
+ const ids=purgeIds(),old=document.querySelector('.plist'),y=old?old.scrollTop:0,s=S.psel&&CARDS[S.psel];
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>刪除一張牌</span><span>牌組 ${S.deck.length} 張</span>${gear()}</div>
+<div class="plist">${ids.map((id,i)=>cardRow(id,id===S.psel,'ppick',i,S.deck.filter(x=>x===id).length)).join('')}</div>
+<div class="bot"><button class="opt" data-a="pback">返回</button><button class="end" data-a="pdel"${s?'':' disabled'}>${s?`刪除「${s.name}」`:'請先點選一張牌'}</button></div>`;
+ document.querySelector('.plist').scrollTop=y;
+}
+function renderUpgrade(){
+ const ids=upIds(),old=document.querySelector('.plist'),y=old?old.scrollTop:0,s=S.psel&&CARDS[S.psel];
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>升級一張牌</span><span>回復 ${upHealGain()} HP</span>${gear()}</div>
+<div class="plist">${ids.map((id,i)=>cardRow(id,id===S.psel,'uppick',i,S.deck.filter(x=>x===id).length,CARDS[id+'+'].fx.map(([k,...x])=>FX_TXT[k](...x)).join('，'))).join('')}</div>
+<div class="bot"><button class="opt" data-a="upback">返回</button><button class="end" data-a="updo"${s?'':' disabled'}>${s?`升級「${s.name}」`:'請先點選一張牌'}</button></div>`;
+ document.querySelector('.plist').scrollTop=y;
+}
+function renderEvent(){
+ const e=EVENTS[S.ev];
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>事件</span><span>第 ${S.node+1}/${CFG.nodes} 節點</span>${gear()}</div>
+${rlRow()}<div class="mapw"><div class="big">${I(e)}</div><div class="mt">${e.name}</div><div class="evt">${e.txt}</div></div>
+<div class="pl"><div class="face">${I(PLAYER)}</div><div class="pi"><div class="nm">${PLAYER.name}　<span class="dk" data-a="pile" data-i="0">牌組 ${S.deck.length} 張</span></div>${bar(S.p.hp,S.p.max)}</div></div>
+<div class="info">${S.msg||'選一項'}</div>
+<div class="opts">${e.opts.map((o,i)=>`<button class="opt" data-a="opt" data-i="${i}"${evOk(o)?'':' disabled'}>${o.t}<small>${evDesc(o)}</small></button>`).join('')}</div>`;
+}
+function renderPrep(){
+ const t=S.tier,b=supply(t),c=prepCost();
+ const list=[...S.offers,'forge'].map((id,i)=>{const r=id==='forge'?FORGE:RELICS[id],p=price(id,t),on=S.picked.includes(i),no=!on&&(S.picked.length>=CFG.maxBuy||c+p>b);
+  return `<div class="of${on?' on':''}${no?' no':''}" data-a="buy" data-i="${i}"><span class="oi">${I(r)}</span><div><b>${r.name}</b><small>${r.desc}</small></div><span class="op">${on?'✓ ':''}${p} 分</span></div>`}).join('');
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>出發補給</span><span>第 ${t} 階</span></div>
+<div class="prep"><div class="mt">額度 ${b} 分　剩 ${b-c} 分<br><small>最多買 ${CFG.maxBuy} 個，花掉的分數從本局得分扣除</small></div>${list}</div>
+<div class="opts"><button class="opt pri" data-a="depart">${c?`出發（花費 ${c} 分）`:'不買，直接出發'}</button><button class="opt" data-a="prepback">回首頁</button></div>`;
+}
+function renderHome(){
+ const ts=Math.min(Math.max(1,S.ts||1),REC.tier),mul=+(1+CFG.tierScore*(ts-1)).toFixed(2);
+ const tsel=REC.tier>1?`<div class="tsel"><span class="${ts>1?'':'off'}" data-a="tsel" data-i="-1">◀</span><div data-a="tjump">第 ${ts} 階<small>${TIERS[ts].desc}${ts>1?`　得分 ×${mul}`:''}</small>${ts>1?`<small>補給額度 ${supply(ts)} 分</small>`:''}${REC.tier>3?'<small>點中間：跳到最高階／第 1 階</small>':''}</div><span class="${ts<REC.tier?'':'off'}" data-a="tsel" data-i="1">▶</span></div>`:'';
+ const hint=REC.tier<MAXT?`<small>通關第 ${REC.tier} 階解鎖第 ${REC.tier+1} 階</small>`:'';
+ const rec=REC.best?`最高紀錄：第 ${REC.best} 節點${REC.clears?`<small>通關 ${REC.clears} 次</small>`:''}${REC.sc.warden?`<small>最高分 ${REC.sc.warden}</small>`:''}`:`尚無紀錄<small>打得越深，紀錄越高</small>`;
+ document.getElementById('app').innerHTML=`
+<div class="home"><div class="big">${I(UI.tower)}</div><div class="ttl">牌塔</div><div class="sub">卡牌構築肉鴿</div><div class="rec">${rec}${hint}</div></div>
+<div class="opts">${tsel}<button class="opt pri" data-a="start">開始遊戲</button><button class="opt" data-a="rank">排行榜</button><button class="opt" data-a="set">${I(UI.gear)} 設定</button></div>`;
+}
+function renderRank(){
+ const ks=Object.keys(CLASSES),k=S.rk&&CLASSES[S.rk]?S.rk:ks[0],list=REC.top[k]||[];
+ const tabs=ks.length>1?`<div class="chips">${ks.map((c,i)=>`<div class="chip${c===k?' on':''}" data-a="rkcls" data-i="${i}">${CLASSES[c].name}</div>`).join('')}</div>`:'';
+ const fmt=ts=>{const d=new Date(ts*60000);return `${d.getMonth()+1}/${d.getDate()}`};
+ const rows=list.length?list.map((e,i)=>`<div class="rk${i===0?' top':''}"><b>${i+1}</b><div class="rs">${e[0]}</div><div class="rd">${e[1]===0?'舊紀錄':`第 ${e[7]} 階・${e[2]?'通關':`止步第 ${e[1]} 節點`}`}<small>${e[1]===0?'（升級前的最高分）':`${e[2]?`剩餘 HP ${e[3]}　`:''}牌組 ${e[4]}　遺物 ${e[5]}${e[6]?`　${fmt(e[6])}`:''}`}</small></div></div>`).join(''):`<div class="mt" style="margin:auto">還沒有成績<br><small>打完一局就會記錄在這裡</small></div>`;
+ document.getElementById('app').innerHTML=`
+<div class="top"><span>排行榜</span><span>${CLASSES[k].name}　前 ${CFG.topN} 名</span>${gear()}</div>${tabs}<div class="rkl">${rows}</div>
+<div class="bot"><button class="end" data-a="rkback">返回</button></div>`;
+}
+const SCR={home:renderHome,rank:renderRank,map:renderMap,rest:renderRest,purge:renderPurge,upgrade:renderUpgrade,event:renderEvent,prep:renderPrep};
+
+document.getElementById('app').addEventListener('click',ev=>{
+ const el=ev.target.closest('[data-a]');
+ if(el)act(()=>onTap(el.dataset.a,+el.dataset.i));
+});
+const syncH=()=>document.documentElement.style.setProperty('--app-h',(window.visualViewport?visualViewport.height:innerHeight)+'px');
+syncH();
+if(window.visualViewport)visualViewport.addEventListener('resize',syncH);
+addEventListener('resize',syncH);
+addEventListener('orientationchange',syncH);
+document.addEventListener('gesturestart',e=>e.preventDefault());
+goHome();applyPad();render();
+</script>
+</body>
+</html>
